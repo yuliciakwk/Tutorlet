@@ -187,7 +187,7 @@ struct TrackCard: View {
         do {
             let text = try await ClaudeClient.ask(
                 system: "You are an experienced tutor planning lessons for one private student. Reply with only topic names, one per line, with no numbering, bullets or extra text. Keep each under 6 words.",
-                prompt: prompt
+                prompt: WorksheetGenerator.scrub(prompt, name: student.name)   // never send the name
             )
             let titles = text
                 .split(separator: "\n")
