@@ -171,7 +171,7 @@ struct StudentCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(student.name)
                         .font(.rounded(.title2, .heavy))
-                    Text("Grade \(student.grade) · \(student.format)")
+                    Text("Grade \(student.grade) · \(student.challenge) · \(student.format)")
                         .font(.rounded(.subheadline, .medium))
                         .foregroundStyle(Theme.secondaryText)
                 }

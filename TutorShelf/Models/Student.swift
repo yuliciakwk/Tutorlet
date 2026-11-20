@@ -18,6 +18,7 @@ class Student {
     var lessonTime: Date = Date()
     var reportOverviews: [String: String] = [:]
     var level: String = "Intermediate"
+    var challenge: String = "On level"      // "Building up", "On level" or "Stretch"
     var worksheetStyle: String = "Classic"
     
     @Relationship(deleteRule: .cascade, inverse: \Lesson.student)
@@ -56,6 +57,15 @@ extension Student {
 
         return Calendar.current.nextDate(after: start, matching: match, matchingPolicy: .nextTime)
     }
+    // What the challenge level means, written for the AI prompts.
+    var challengeMeaning: String {
+        switch challenge {
+        case "Building up": return "extra review and scaffolding, smaller steps"
+        case "Stretch": return "above grade level, exam-style multi-step problems, minimal review"
+        default: return "grade-level work, review only in the warm-up"
+        }
+    }
+
     static func level(forGrade grade: String) -> String {
         let digits = grade.filter { $0.isNumber }
         guard let number = Int(digits) else { return "Primary" }   // "K" or blank

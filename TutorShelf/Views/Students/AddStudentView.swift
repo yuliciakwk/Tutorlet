@@ -16,6 +16,7 @@ struct AddStudentView: View {
     @State private var format = "In person"
     @State private var lessonMinutes = 60
     @State private var lessonWeekday = 0
+    @State private var challenge = "On level"
     @State private var lessonTime = Calendar.current.date(bySettingHour: 16, minute: 0, second: 0, of: Date()) ?? Date()
 
     var body: some View {
@@ -42,6 +43,13 @@ struct AddStudentView: View {
                     }
                     if lessonWeekday > 0 {
                         DatePicker("Time", selection: $lessonTime, displayedComponents: .hourAndMinute)
+                    }
+                }
+                Section("Worksheets") {
+                    Picker("Challenge", selection: $challenge) {
+                        Text("Building up").tag("Building up")
+                        Text("On level").tag("On level")
+                        Text("Stretch").tag("Stretch")
                     }
                 }
                 Section("About them") {
@@ -85,6 +93,7 @@ struct AddStudentView: View {
                         student.lessonMinutes = lessonMinutes
                         student.lessonWeekday = lessonWeekday
                         student.lessonTime = lessonTime
+                        student.challenge = challenge
                         context.insert(student)
                         dismiss()
                         student.level = Student.level(forGrade: student.grade)

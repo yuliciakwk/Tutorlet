@@ -218,6 +218,7 @@ enum WorksheetGenerator {
 
         STUDENT (no name is shared)
         Grade: \(student.grade)    Level: \(student.level)
+        Challenge: \(student.challenge) (\(student.challengeMeaning))
         Subject: \(subject)
         Strengths: \(student.strengths)
         Focus areas: \(student.focusAreas)
