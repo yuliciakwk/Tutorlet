@@ -9,7 +9,7 @@ enum WorksheetHTML {
     static let pageHeight: CGFloat = 792
 
     @MainActor
-    static func build(pack: GeneratedPack, style: String) throws -> String {
+    static func build(pack: GeneratedPack, style: String, keyPages: Int = 1) throws -> String {
         let css = try WorksheetGenerator.resource(style, "css")
         let mascotData = Data(try WorksheetGenerator.resource("mascots", "json").utf8)
         let mascots = (try? JSONDecoder().decode([String: String].self, from: mascotData)) ?? [:]
@@ -45,25 +45,37 @@ enum WorksheetHTML {
         <body class="theme-\(style)" style="\(palette(pack.plan.palette))">
         \(symbols)
         \(pages)
-        \(answerKey(pack: pack, style: style))
+        \(answerKey(pack: pack, style: style, pages: keyPages))
         </body>
         </html>
         """
     }
 
-    // The app writes the answer key page itself, from each part's answers.
-    static func answerKey(pack: GeneratedPack, style: String) -> String {
+    // The app writes the answer key itself, from each part's answers.
+    // If it's too long for one page, the parts are split across `pages` pages.
+    static func answerKey(pack: GeneratedPack, style: String, pages: Int = 1) -> String {
         let label = pack.plan.partLabel ?? "Part"
         let sections = zip(pack.plan.parts, pack.answers).enumerated().map { index, item in
             let (part, answers) = item
             let items = answers.map { "<li>\(escape($0))</li>" }.joined()
             return "<h4>\(escape(label)) \(index + 1) · \(escape(part.title))</h4><ol>\(items)</ol>"
-        }.joined()
+        }
 
-        let heading = style == "classic"
-            ? "<h1 class=\"title\">Answer key</h1><p class=\"sub\">For the tutor · \(escape(pack.plan.title))</p><div class=\"rule\"></div>"
-            : "<h2>Answer key</h2><p class=\"for\">For the tutor · \(escape(pack.plan.title))</p>"
-        return "<section class=\"page c1\"><div class=\"akey\">\(heading)\(sections)</div></section>"
+        // Split the sections into `pages` roughly equal groups.
+        let count = max(1, min(pages, sections.count))
+        let perPage = Int((Double(sections.count) / Double(count)).rounded(.up))
+        let groups = stride(from: 0, to: max(sections.count, 1), by: max(perPage, 1)).map {
+            sections[$0..<min($0 + perPage, sections.count)].joined()
+        }
+
+        return groups.enumerated().map { index, group in
+            let title = index == 0 ? "Answer key" : "Answer key (continued)"
+            let heading = style == "classic"
+                ? "<h1 class=\"title\">\(title)</h1><p class=\"sub\">For the tutor · \(escape(pack.plan.title))</p><div class=\"rule\"></div>"
+                : "<h2>\(title)</h2><p class=\"for\">For the tutor · \(escape(pack.plan.title))</p>"
+            // The spacer keeps a margin at the bottom; the fit check counts it, so text never touches the edge.
+            return "<section class=\"page c1\"><div class=\"akey\">\(heading)\(group)<div style=\"height:40px;flex-shrink:0\"></div></div></section>"
+        }.joined()
     }
 
     static func escape(_ text: String) -> String {

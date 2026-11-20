@@ -131,8 +131,16 @@ enum WorksheetGenerator {
             try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style))
         }
 
+        // If the answer key runs long, spread it over more pages (up to 3).
+        var keyPages = 1
+        while keyPages < 3,
+              try await renderer.overflowingPages().contains(where: { $0 >= pack.pages.count }) {
+            keyPages += 1
+            try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, keyPages: keyPages))
+        }
+
         progress("Making the PDF…")
-        let pdf = try await renderer.makePDF(pageCount: pack.pages.count + 1)   // + answer key
+        let pdf = try await renderer.makePDF(pageCount: pack.pages.count + keyPages)   // + answer key pages
         return (pack, pdf)
     }
 
