@@ -16,7 +16,7 @@ struct PlanLessonView: View {
     }
 
     var suggested: Topic? {
-        student.tracks.compactMap { $0.nextTopic }.first
+        student.tracks.compactMap { $0.nextUnplannedTopic }.first
     }
 
     var lastLesson: Lesson? {
