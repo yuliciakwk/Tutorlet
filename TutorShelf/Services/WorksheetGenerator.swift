@@ -58,6 +58,8 @@ enum WorksheetGenerator {
 
     static func plan(student: Student, lesson: Lesson,
                      previous: PackPlan? = nil, changes: String = "") async throws -> PackPlan {
+        // Make or refresh the design brief first; request() below reads it from the student.
+        _ = await DesignBriefMaker.current(for: student)
         var prompt = "STEP: PLAN\n\n" + (try request(student: student, lesson: lesson))
         if let previous, !changes.isEmpty {
             prompt += "\n\nPREVIOUS PLAN:\n\(json(previous))\n\nTUTOR'S CHANGES: \(changes)"
@@ -244,8 +246,24 @@ enum WorksheetGenerator {
 
         RECENT LESSON NOTES (newest first)
         \(notes.isEmpty ? "No lessons yet." : notes.joined(separator: "\n"))
+
+        WORKSHEET FEEDBACK FROM THE TUTOR (newest first)
+        \(student.feedbackSummary)
+
+        DESIGN BRIEF (how this student's pages should look and feel)
+        \(briefText(student.designBrief))
         """
         return scrub(text, name: student.name)
+    }
+
+    // The brief as plain lines for the prompt.
+    static func briefText(_ brief: DesignBrief?) -> String {
+        guard let brief else { return "None yet: decide from the profile." }
+        return """
+        Playfulness: \(brief.playfulness)/5    Theme: \(brief.theme ?? "none")    Reward ending: \(brief.reward)
+        Visuals: \(brief.visuals)    Tone: \(brief.tone)
+        Why: \(brief.rationale)
+        """
     }
 
     // Replaces the student's name (full or first) if a tutor typed it into a note.
