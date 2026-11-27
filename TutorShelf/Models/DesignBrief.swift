@@ -1,0 +1,29 @@
+import Foundation
+
+// How one student's worksheets should look and feel. The AI infers it once from the
+// profile and lesson feedback; it's saved on the student and the tutor can edit it.
+struct DesignBrief: Codable, Equatable {
+    var playfulness: Int        // 1 = plain and serious … 5 = full game
+    var skin: String            // "plain", "classic", "cozy" or "game"
+    var theme: String?          // e.g. "ninjas"; nil means no theme
+    var reward: String          // "none", "certificate", "bingo" or "boss"
+    var visuals: String         // "mostly text", "balanced" or "mostly pictures"
+    var tone: String            // e.g. "calm and encouraging"
+    var rationale: String       // one line: why this fits the student
+    var editedByTutor: Bool?    // true once the tutor has changed it by hand
+
+    static let skins = ["plain", "classic", "cozy", "game"]
+    static let rewards = ["none", "certificate", "bingo", "boss"]
+    static let visualOptions = ["mostly text", "balanced", "mostly pictures"]
+
+    // The AI's reply can drift outside the allowed values. This pulls every field back in.
+    func cleaned() -> DesignBrief {
+        var brief = self
+        brief.playfulness = min(max(playfulness, 1), 5)
+        if !Self.skins.contains(skin) { brief.skin = playfulness <= 2 ? "plain" : "classic" }
+        if !Self.rewards.contains(reward) { brief.reward = "none" }
+        if !Self.visualOptions.contains(visuals) { brief.visuals = "balanced" }
+        if let theme, theme.trimmingCharacters(in: .whitespaces).isEmpty { brief.theme = nil }
+        return brief
+    }
+}

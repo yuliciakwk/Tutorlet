@@ -36,6 +36,26 @@ struct EditLessonView: View {
                     .foregroundStyle(.secondary)
             }
             
+            Section {
+                Picker("Difficulty", selection: $lesson.packDifficulty) {
+                    Text("Too easy").tag("Too easy")
+                    Text("Just right").tag("Just right")
+                    Text("Too hard").tag("Too hard")
+                }
+                .pickerStyle(.segmented)
+                Picker("Style", selection: $lesson.styleReaction) {
+                    Text("Liked it").tag("Liked it")
+                    Text("Fine").tag("It was fine")
+                    Text("Didn't like it").tag("Didn't like it")
+                }
+                .pickerStyle(.segmented)
+                TextField("Anything to change next time?", text: $lesson.nextTimeNote, axis: .vertical)
+            } header: {
+                Text("How did the pages go?")
+            } footer: {
+                Text("Optional and private: never in parent reports. The next worksheet pack uses this.")
+            }
+
             if let student = lesson.student {
                 Section("Worksheets used") {
                     if student.worksheets.isEmpty {

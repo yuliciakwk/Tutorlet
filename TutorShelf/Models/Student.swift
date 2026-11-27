@@ -20,6 +20,8 @@ class Student {
     var level: String = "Intermediate"
     var challenge: String = "On level"      // "Building up", "On level" or "Stretch"
     var worksheetStyle: String = "Classic"
+    var designBriefData: Data? = nil         // a DesignBrief saved as JSON
+    var briefUpdatedOn: Date? = nil
     
     @Relationship(deleteRule: .cascade, inverse: \Lesson.student)
     var lessons: [Lesson] = []
@@ -43,10 +45,48 @@ class Student {
 }
 
 extension Student {
+    // The saved design brief, read and written as a struct.
+    var designBrief: DesignBrief? {
+        get { designBriefData.flatMap { try? JSONDecoder().decode(DesignBrief.self, from: $0) } }
+        set {
+            if let newValue {
+                designBriefData = try? JSONEncoder().encode(newValue)
+            } else {
+                designBriefData = nil
+            }
+            briefUpdatedOn = Date()
+        }
+    }
+
+    // Lessons the tutor gave worksheet feedback on, newest first.
+    var lessonsWithFeedback: [Lesson] {
+        lessons
+            .filter { !$0.isPlanned && (!$0.packDifficulty.isEmpty || !$0.styleReaction.isEmpty || !$0.nextTimeNote.isEmpty) }
+            .sorted { $0.date > $1.date }
+    }
+
+    // True when there's feedback newer than the brief, so the brief should be redone.
+    var briefIsStale: Bool {
+        guard let updated = briefUpdatedOn else { return true }
+        return lessonsWithFeedback.contains { $0.date > updated }
+    }
+
+    // The last five pieces of feedback, written for the AI prompts.
+    var feedbackSummary: String {
+        let lines = lessonsWithFeedback.prefix(5).map { lesson in
+            let date = lesson.date.formatted(date: .abbreviated, time: .omitted)
+            let pages = lesson.packDifficulty.isEmpty ? "no rating" : lesson.packDifficulty.lowercased()
+            let style = lesson.styleReaction.isEmpty ? "no rating" : lesson.styleReaction.lowercased()
+            let change = lesson.nextTimeNote.isEmpty ? "" : " · tutor says: \(lesson.nextTimeNote)"
+            return "\(date) · \(lesson.topic) · pages: \(pages) · style: \(style)\(change)"
+        }
+        return lines.isEmpty ? "No worksheet feedback yet." : lines.joined(separator: "\n")
+    }
+
     var nextRegularLesson: Date? {
         guard lessonWeekday > 0 else { return nil }
 
-        let time = Calendar.current.dateComponents([.hour, .minute], from: lessonTime)
+        let time = Calendar.(current).dateComponents([.hour, .minute], from: lessonTime)
         var match = DateComponents()
         match.weekday = lessonWeekday
         match.hour = time.hour
