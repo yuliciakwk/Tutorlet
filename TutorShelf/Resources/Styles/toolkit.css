@@ -111,3 +111,11 @@
 
 /* Spaces that grow to fill the page: class "grow" plus style="--gh: 80px" (its smallest height) */
 .dz .grow { height: calc(var(--gh, 80px) + var(--grow, 0px)); }
+
+/* Character heads (mascot-heads.json): centred in their circles */
+.cv-char { align-items: center; }
+.cv-char svg { width: 112px; height: 112px; margin: 0; }
+.ring { align-items: center; }
+.ring svg { width: 60px; height: 60px; margin: 0; }
+.cert2 .medal { align-items: center; }
+.cert2 .medal > svg { width: 132px; height: 132px; }

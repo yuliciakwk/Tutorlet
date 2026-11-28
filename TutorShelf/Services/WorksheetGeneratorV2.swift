@@ -237,7 +237,8 @@ enum WorksheetGeneratorV2 {
                                        icons: brief?.iconStyle ?? "stars",
                                        partLabel: plan.partLabel ?? "Part")
         metrics.style.mascot = Mascots.svg(Mascots.name(plan: plan, brief: brief, interests: student.interests,
-                                                        skin: metrics.style.skin, level: student.level))
+                                                        skin: metrics.style.skin, level: student.level),
+                                           skin: metrics.style.skin)
         // Roomier pages, reading support, and for a student who gets anxious with tests no clock
         // and no score out of N, whatever the plan says.
         // How decorated the pages are: playfulness 3 → 1, 4 → 2, 5 → 3; Secondary at most 1.

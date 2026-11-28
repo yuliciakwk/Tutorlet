@@ -1,8 +1,9 @@
 import Foundation
 
 // Engine v2: the character on the title page, each part's header and the certificate.
-// The drawings live in mascots.json (shared with v1). The plan can name one; otherwise it
-// comes from the brief's theme, then the student's interests.
+// The drawings are heads only, in two styles (mascot-heads.json): flat for game packs,
+// outlined for everything else. v1 keeps its own full-body drawings (mascots.json).
+// The plan can name one; otherwise it comes from the brief's theme, then the interests.
 //
 // Who gets one:
 // - Primary (K–3): yes, any character.
@@ -14,17 +15,18 @@ enum Mascots {
     // Words in a theme or interest that point to each character. The first match wins.
     static let aliases: [(name: String, words: [String])] = [
         ("hero", ["superhero", "super hero", "hero", "comic"]),
-        ("gamepad", ["video game", "videogame", "gaming", "gamer", "console"]),
+        ("gamer", ["video game", "videogame", "gaming", "gamer", "console", "minecraft", "roblox"]),
         ("robot", ["robot", "coding", "code", "tech", "computer", "lego"]),
         ("dino", ["dinosaur", "dino", "jurassic", "fossil", "t-rex"]),
         ("dragon", ["dragon", "fantasy", "magic", "wizard"]),
         ("knight", ["knight", "castle", "quest", "medieval", "adventure"]),
         ("ninja", ["ninja", "dojo", "karate", "martial art", "samurai"]),
-        ("rocket", ["space", "rocket", "planet", "galaxy", "astronaut", "solar system"]),
-        ("car", ["car", "racing", "race", "truck", "vehicle", "train"]),
-        ("ball", ["soccer", "football", "sport", "basketball", "hockey", "baseball", "tennis"]),
-        ("note", ["music", "piano", "song", "singing", "guitar", "violin", "band"]),
-        ("palette", ["art", "drawing", "painting", "paint", "craft"]),
+        ("astronaut", ["space", "rocket", "planet", "galaxy", "astronaut", "solar system"]),
+        ("racer", ["car", "racing", "race", "truck", "vehicle", "train"]),
+        ("soccer", ["soccer", "football", "sport", "basketball", "hockey", "baseball", "tennis"]),
+        ("music", ["music", "piano", "song", "singing", "guitar", "violin", "band"]),
+        ("artist", ["art", "drawing", "painting", "paint", "craft"]),
+        ("frog", ["frog", "pond", "swamp"]),
         ("chef", ["cooking", "baking", "chef", "food", "kitchen"]),
         ("owl", ["nature", "forest", "owl", "bird", "outdoor", "camping"]),
         ("dog", ["dog", "puppy", "puppies", "animal", "pet"]),
@@ -35,18 +37,27 @@ enum Mascots {
 
     static let littleKid: Set<String> = ["bunny", "bear", "cat"]
 
-    static let library: [String: String] = {
-        guard let text = try? WorksheetGenerator.resource("mascots", "json"),
-              let library = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) else { return [:] }
-        return library
+    // style → name → SVG
+    static let heads: [String: [String: String]] = {
+        guard let text = try? WorksheetGenerator.resource("mascot-heads", "json"),
+              let heads = try? JSONDecoder().decode([String: [String: String]].self, from: Data(text.utf8)) else { return [:] }
+        return heads
     }()
+
+    // The names that exist (the same in both styles).
+    static var library: [String: String] { heads["outline"] ?? [:] }
+
+    // Older plans used the earlier names.
+    static let renamed = ["gamepad": "gamer", "ball": "soccer", "note": "music", "palette": "artist",
+                          "car": "racer", "rocket": "astronaut"]
 
     // The character's name for this pack, or nil for none.
     static func name(plan: PackPlan, brief: DesignBrief?, interests: String, skin: String, level: String) -> String? {
         guard skin == "cozy" || skin == "game", level != "Secondary" else { return nil }
         if let brief, brief.playfulness <= 2 { return nil }
         let older = level == "Intermediate"
-        if let chosen = plan.mascot?.lowercased().trimmingCharacters(in: .whitespaces) {
+        if var chosen = plan.mascot?.lowercased().trimmingCharacters(in: .whitespaces) {
+            chosen = renamed[chosen] ?? chosen
             if chosen == "none" { return nil }
             if library[chosen] != nil, !(older && littleKid.contains(chosen) && !asked(for: chosen, in: interests)) {
                 return chosen
@@ -89,7 +100,10 @@ enum Mascots {
         return best?.name
     }
 
-    static func svg(_ name: String?) -> String? {
-        name.flatMap { library[$0] }
+    // Flat heads for game packs, outlined heads for the rest.
+    static func svg(_ name: String?, skin: String = "cozy") -> String? {
+        guard let name else { return nil }
+        let style = skin == "game" ? "flat" : "outline"
+        return heads[style]?[renamed[name] ?? name]
     }
 }
