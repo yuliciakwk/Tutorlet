@@ -122,7 +122,8 @@ v1 code is not changed while v2 is built. When v2 matches v1, flip the default, 
 ## Files
 
 New:
-- `Models/PackContent.swift`: `PartContent`, `Section`, `Item` (Codable, `type` decides the case)
+- `Models/PackContent.swift`: `PartContent`, `ContentSection`, `ContentItem` (Codable, `type` decides the case; not `Section`/`Item`, which would hide SwiftUI's `Section`)
+- `Models/PackContentSample.swift`: DEBUG-only sample part and the M1 check (Xcode preview "Engine v2 · M1 check")
 - `Services/MathEngine.swift`: answers for arithmetic, ten-frame, number line, bar model
 - `Services/WorksheetGeneratorV2.swift`: content requests (parallel), compute, paginate, render, PDF
 - `Rendering/Paginator.swift`: block heights and page breaks
@@ -136,7 +137,7 @@ Changed (small):
 
 ## Milestones (one per session; each one builds and is committed)
 
-- [ ] **M1 Content format + math engine.** `PackContent.swift`, `MathEngine.swift`, a sample part in code.
+- [x] **M1 Content format + math engine.** `PackContent.swift`, `MathEngine.swift`, a sample part in code.
   No UI. Check: the sample decodes and every arithmetic answer is right.
 - [ ] **M2 Renderer + plain skin + paginator.** `blocks.css` (plain skin), `BlockRenderer`, `Paginator`.
   A debug button renders the sample part to a PDF. Check: pages fit, nothing overlaps.
