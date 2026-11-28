@@ -79,11 +79,11 @@ nonisolated enum BlockRenderer {
     // Blocks with fixed heights (name and date, sums, score strip…) return nil.
     static func measureKey(_ kind: PageBlock.Kind, metrics: BlockMetrics) -> String? {
         switch kind {
-        case .header, .lesson, .sectionBar, .tip, .keyHeader, .keyNote:
+        case .header, .lesson, .sectionBar, .tip, .keyHeader, .keyNote, .bingo:
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
-        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .bingo, .certificate:
+        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .certificate:
             return nil                // key rows are measured cell by cell (keyCellKey)
         }
     }
@@ -165,14 +165,13 @@ nonisolated enum BlockRenderer {
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
 
         case .bingo(let board):
-            let cells = board.squares.map { square in
-                square == BingoBuilder.free
-                    ? "<div class=\"bcell free\"><svg class=\"icon\"><use href=\"#star\"/></svg>FREE</div>"
-                    : "<div class=\"bcell\">\(escape(square))</div>"
-            }.joined()
-            // Squares get a little narrower and the text smaller as the board grows.
-            let width = [3: 100, 4: 96, 5: 90][board.size] ?? 90
-            return "<div class=\"bingo b\(board.size)\" style=\"grid-template-columns:repeat(\(board.size),\(width)px)\">\(cells)</div>"
+            let squares = board.squares.map { "<div class=\"bcell\">\(escape($0))</div>" }.joined()
+            let steps = BingoBuilder.howToPlay(for: board).map { "<li>\(escape($0))</li>" }.joined()
+            return "<div class=\"bgame\">"
+                + "<div class=\"bside\"><div class=\"blabel\">My board</div>"
+                + "<div class=\"bboard\" style=\"grid-template-columns:repeat(\(board.size),52px)\">\(squares)</div></div>"
+                + "<div class=\"howto\"><div class=\"blabel\">How to play</div><ol>\(steps)</ol></div>"
+                + "</div>"
 
         case .keyNote(let note):
             return "<p class=\"knote\">\(escape(note))</p>"

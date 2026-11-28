@@ -147,16 +147,22 @@ h1, h2, p, b { font-size: inherit; }
 .visrow .vis { margin-top: 0; }
 .visrow .ans { margin-top: 0; }
 
-/* ---------- Bingo ---------- */
+/* ---------- Bingo: the board and "How to play" side by side; the questions below are the calls ---------- */
 
-.bingo { display: grid; grid-auto-rows: var(--bingo-cell); justify-content: center; }   /* columns set per board */
-.bingo.b5 .bcell { font-size: 13px; }
-.bcell {
-  display: flex; align-items: center; justify-content: center; gap: 4px;
-  border: 1px solid var(--ink); font-size: 15px; font-weight: 600;
+.bgame { display: flex; gap: 20px; align-items: stretch; }
+.bside { flex: none; }
+.blabel {
+  margin-bottom: 4px; font-size: var(--fs-s); line-height: var(--lh-s);
+  font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
 }
-.bcell.free { font-size: 10px; letter-spacing: .08em; }
-.bcell.free .icon { width: 14px; height: 14px; }
+.bboard { display: grid; grid-auto-rows: var(--bingo-cell); gap: 6px; }
+.bcell {
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--ink); border-radius: 6px; font-size: 16px; font-weight: 700;
+}
+.howto { flex: 1; min-width: 0; border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 10px 12px; }
+.howto ol { list-style: decimal; padding-left: 18px; font-size: 11px; line-height: 16px; }
+.howto li + li { margin-top: 4px; }
 
 /* ---------- Certificate (a page of its own) ---------- */
 

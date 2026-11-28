@@ -1,26 +1,26 @@
 import Foundation
 
-// Engine v2: builds a bingo board from a part's own answers, so it always matches the questions.
-// The board grows with the number of answers (3 × 3, 4 × 4 or 5 × 5), and about a quarter of its
-// squares are decoys: wrong answers a student could easily get (a flipped sign, the wrong
-// operation, off by one). Crossing out a square then means "I got this", and landing on a decoy
-// shows a mistake.
+// Engine v2: bingo as one activity, like the v1 sheets: a 4 × 4 board and "How to play" at the
+// top of the part, with the part's questions underneath as the calls. The board holds up to 12
+// of the answers plus decoys: wrong answers a student could easily get (a flipped sign, the
+// wrong operation, off by one), so circling a decoy shows a mistake.
 
 nonisolated struct BingoBoard: Equatable {
-    var size: Int                  // 3, 4 or 5 squares across
-    var squares: [String]          // row by row; "FREE" in the middle of odd boards
+    var size: Int                  // squares across (4)
+    var squares: [String]          // row by row
     var decoys: [String]           // the wrong answers on the board, for the answer key
     var questions: [Int]           // the questions whose answers are on the board
     var coversEveryQuestion: Bool  // false when some answers didn't fit (too many, or too long)
 }
 
 nonisolated enum BingoBuilder {
-    static let free = "FREE"
+    static let size = 4
+    static let mostAnswers = 12       // the rest of the 16 squares are decoys (at least 4)
+    static let fewestAnswers = 8      // below this, no bingo
     static let longestAnswer = 8      // longer answers don't fit a square
-    static let fewestAnswers = 6      // below this, no board
 
-    // nil when the part has too few short answers for even a 3 × 3 board.
-    // The same part always gets the same board, so both copies and any re-layout match.
+    // nil when the part has too few short number answers. The same part always gets the
+    // same board, so both copies and any re-layout match.
     static func board(for part: PartContent) -> BingoBoard? {
         let candidates = realAnswers(in: part)
         let real = candidates.map(\.answer)
@@ -28,36 +28,33 @@ nonisolated enum BingoBuilder {
         // Math only: at least 3 in 4 answers must be numbers (an English part never gets a board).
         let numbers = real.filter { number($0) != nil }.count
         guard numbers * 4 >= real.count * 3 else { return nil }
+
+        let realCount = min(real.count, mostAnswers)
+        let squares = size * size
         let pool = decoys(for: part, avoiding: Set(real))
+        guard pool.count >= squares - realCount else { return nil }
+
+        let chosenDecoys = Array(pool.prefix(squares - realCount))
+        var picked = Array(real.prefix(realCount)) + chosenDecoys
+        shuffle(&picked, seed: part.title)
+        let questions = candidates.prefix(realCount).flatMap(\.questions).sorted()
         let questionCount = Paginator.keyAnswers(for: part).count
-
-        // The biggest board the answers can fill, about a quarter decoys.
-        for size in [5, 4, 3] {
-            let squares = size % 2 == 1 ? size * size - 1 : size * size      // odd boards keep FREE
-            let decoyCount = min(pool.count, squares / 4)
-            let realCount = squares - decoyCount
-            guard real.count >= realCount else { continue }
-
-            let chosenDecoys = Array(pool.prefix(decoyCount))
-            var picked = Array(real.prefix(realCount)) + chosenDecoys
-            shuffle(&picked, seed: part.title)
-            if size % 2 == 1 { picked.insert(free, at: picked.count / 2) }
-            let questions = candidates.prefix(realCount).flatMap(\.questions).sorted()
-            return BingoBoard(size: size, squares: picked, decoys: chosenDecoys, questions: questions,
-                              coversEveryQuestion: questions.count == questionCount)
-        }
-        return nil
+        return BingoBoard(size: size, squares: picked, decoys: chosenDecoys, questions: questions,
+                          coversEveryQuestion: questions.count == questionCount)
     }
 
-    // Names the questions when not every answer is on the board, so a student who can't find
-    // an answer knows it isn't meant to be there (rather than thinking it's wrong).
-    static func instructions(for board: BingoBoard) -> String {
-        let inARow = ["Three", "Four", "Five"][board.size - 3]
-        let careful = board.decoys.isEmpty ? "" : " Careful: some squares are wrong answers!"
-        let find = board.coversEveryQuestion
-            ? "Cross out each answer as you find it."
-            : "Cross out the answers to questions \(ranges(board.questions)) as you find them."
-        return "\(find)\(careful) \(inARow) in a row wins."
+    // The "How to play" steps, in plain words.
+    static func howToPlay(for board: BingoBoard) -> [String] {
+        let check = board.coversEveryQuestion
+            ? "Can't find your answer? Check your working: every answer is on the board."
+            : "Only questions \(ranges(board.questions)) are on the board."
+        return [
+            "Work out each question below and write the answer in its box.",
+            "Find your answer on the board and circle it.",
+            check,
+            "Careful: some squares are wrong answers!",
+            "Four in a row (across, down or corner to corner) wins. Shout BINGO!",
+        ]
     }
 
     // [1, 2, 3, 4, 7, 9, 10] → "1–4, 7 and 9–10"
@@ -106,9 +103,9 @@ nonisolated enum BingoBuilder {
             var tries: [Int] = []
             if case .arithmetic(let sum) = item, abs(sum.a) < 1_000_000, abs(sum.b) < 1_000_000 {
                 switch sum.op {
-                case .add: tries += [sum.a - sum.b]                  // subtracted instead
+                case .add: tries += [sum.a - sum.b]                       // subtracted instead
                 case .subtract: tries += [sum.a + sum.b, sum.b - sum.a]   // added, or the wrong way round
-                case .multiply: tries += [sum.a + sum.b]             // added instead
+                case .multiply: tries += [sum.a + sum.b]                  // added instead
                 case .divide: tries += [sum.a - sum.b]
                 }
             }

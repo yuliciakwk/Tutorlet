@@ -43,7 +43,7 @@ nonisolated struct BlockMetrics: Equatable {
     var numberLineHeight = 44.0       // the drawn number line
     var tenFrameHeight = 54.0         // a 2 × 5 frame of 26pt squares
     var barModelHeight = 62.0         // two rows of bars
-    var bingoCell = 44.0              // bingo board: each square this tall (3 × 3 to 5 × 5)
+    var bingoCell = 46.0              // bingo board: each square this tall (4 × 4, 6pt apart)
 
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
@@ -127,7 +127,8 @@ nonisolated struct BlockMetrics: Equatable {
         case .scoreStrip:
             return scoreStripHeight
         case .bingo(let board):
-            return Double(board.size) * bingoCell
+            // "My board" label, then the squares; the "How to play" box beside it is measured.
+            return smallLine + 4 + Double(board.size) * bingoCell + Double(board.size - 1) * 6
         case .certificate:
             return contentHeight
         case .keyHeader:
@@ -243,7 +244,7 @@ nonisolated struct PageBlock: Equatable {
         case question(number: Int, item: ContentItem)
         case tip(TipBox)
         case scoreStrip(questions: Int)
-        case bingo(BingoBoard)                         // 3 × 3 to 5 × 5, real answers and decoys
+        case bingo(BingoBoard)                         // the board and "How to play", side by side
         case certificate(title: String, packTitle: String, tutor: String)   // a page of its own
         case keyHeader(packTitle: String)              // first answer-key page
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
@@ -443,8 +444,8 @@ nonisolated enum Paginator {
         return answersVary
     }
 
-    // Every block of a part, in order: title, name and date, quick lesson, questions,
-    // the bingo board (if the part asks for one), score strip.
+    // Every block of a part, in order: title, name and date, quick lesson, the bingo board
+    // (if the part asks for one; its questions below are the calls), questions, score strip.
     static func blocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         let body = bodyBlocks(for: part, metrics: metrics)
         var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes), metrics: metrics),
@@ -452,12 +453,10 @@ nonisolated enum Paginator {
         if let lesson = part.lesson {
             blocks.append(PageBlock(.lesson(lesson), metrics: metrics))
         }
-        blocks += body.blocks
         if part.bingo, let board = BingoBuilder.board(for: part) {
-            blocks.append(PageBlock(.sectionBar(heading: "Bingo!", instructions: BingoBuilder.instructions(for: board)),
-                                    metrics: metrics))
             blocks.append(PageBlock(.bingo(board), metrics: metrics))
         }
+        blocks += body.blocks
         blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
         return (blocks, body.questions)
     }
