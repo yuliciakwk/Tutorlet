@@ -6,7 +6,7 @@ nonisolated struct DesignBrief: Codable, Equatable {
     var playfulness: Int        // 1 = plain and serious … 5 = full game
     var skin: String            // "plain", "classic", "cozy" or "game"
     var theme: String?          // e.g. "ninjas"; nil means no theme
-    var reward: String          // "none", "certificate", "bingo" or "boss"
+    var reward: String          // "none", or one or more of "certificate", "bingo", "boss", e.g. "certificate, boss"
     var visuals: String         // "mostly text", "balanced" or "mostly pictures"
     var tone: String            // e.g. "calm and encouraging"
     var rationale: String       // one line: why this fits the student
@@ -16,6 +16,21 @@ nonisolated struct DesignBrief: Codable, Equatable {
 
     static let skins = ["plain", "classic", "cozy", "game"]
     static let rewards = ["none", "certificate", "bingo", "boss"]
+    static let endingOptions = ["certificate", "bingo", "boss"]
+
+    // The endings chosen. Reads both the old single choice ("bingo") and a list ("certificate, boss").
+    var endings: [String] {
+        let chosen = reward.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return Self.endingOptions.filter { chosen.contains($0) }
+    }
+
+    // Turns one ending on or off, keeping the others. No endings left means "none".
+    mutating func setEnding(_ ending: String, on: Bool) {
+        var chosen = endings.filter { $0 != ending }
+        if on { chosen.append(ending) }
+        let ordered = Self.endingOptions.filter { chosen.contains($0) }
+        reward = ordered.isEmpty ? "none" : ordered.joined(separator: ", ")
+    }
     static let visualOptions = ["mostly text", "balanced", "mostly pictures"]
     static let colorOptions = ["calm", "balanced", "bright"]
     static let iconOptions = ["stars", "hearts", "faces", "circles"]
@@ -50,7 +65,7 @@ nonisolated struct DesignBrief: Codable, Equatable {
         var brief = self
         brief.playfulness = min(max(playfulness, 1), 5)
         if !Self.skins.contains(skin) { brief.skin = playfulness <= 2 ? "plain" : "classic" }
-        if !Self.rewards.contains(reward) { brief.reward = "none" }
+        brief.reward = endings.isEmpty ? "none" : endings.joined(separator: ", ")   // any combination, or none
         if !Self.visualOptions.contains(visuals) { brief.visuals = "balanced" }
         if let colors, !Self.colorOptions.contains(colors) { brief.colors = nil }
         if let icons, !Self.iconOptions.contains(icons) { brief.icons = nil }

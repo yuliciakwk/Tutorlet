@@ -13,7 +13,7 @@ Fields:
 - playfulness: 1 (plain, serious, exam-like) to 5 (full game).
 - skin: "plain" (black and white, minimal), "classic" (neat, a little colour), "cozy" (soft, calm, rounded) or "game" (bright, levels, points). Pick the one that fits playfulness and personality: a calm student who likes some fun is cozy, a competitive one is game.
 - theme: one short interest-based theme such as "baking" or "soccer", or null for no theme.
-- reward: "none", "certificate", "bingo" or "boss". Use "none" for older or test-prep students.
+- reward: "none", or one or more of "certificate", "bingo" and "boss", separated by commas (for example "certificate, boss"). Use "none" for older or test-prep students.
 - visuals: "mostly text", "balanced" or "mostly pictures".
 - colors: "calm" (one colour for the whole pack), "balanced" (two colours) or "bright" (a full palette). Default to calm or balanced; use bright only for young, game-loving students.
 - icons: the self-check rating icons. "stars" (the default), "faces" (unhappy to happy, good for young or anxious students rating how something felt), "circles" (numbers 1 to 5, plain, good for older or test-prep students) or "hearts" (only if the profile, notes or feedback say the student likes them).

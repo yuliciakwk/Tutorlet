@@ -55,10 +55,12 @@ struct EditBriefView: View {
             }
 
             Section("Pages") {
-                Picker("Ending", selection: $brief.reward) {
-                    ForEach(DesignBrief.rewards, id: \.self) { reward in
-                        Text(BriefWords.reward(reward)).tag(reward)
-                    }
+                // Any combination: a pack can end with all three.
+                ForEach(DesignBrief.endingOptions, id: \.self) { ending in
+                    Toggle(BriefWords.ending(ending), isOn: Binding(
+                        get: { brief.endings.contains(ending) },
+                        set: { brief.setEnding(ending, on: $0) }
+                    ))
                 }
                 Picker("Text and pictures", selection: $brief.visuals) {
                     ForEach(DesignBrief.visualOptions, id: \.self) { option in

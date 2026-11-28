@@ -100,12 +100,26 @@ enum BriefWords {
         }
     }
 
+    // "Ends with a certificate", or for several: "Ends with a certificate, bingo and a boss question".
     static func reward(_ reward: String) -> String {
-        switch reward {
-        case "certificate": "Ends with a certificate"
-        case "bingo": "Ends with bingo"
-        case "boss": "Ends with a boss question"
-        default: "No reward page"
+        let words: [String: String] = ["certificate": "a certificate", "bingo": "bingo", "boss": "a boss question"]
+        var names: [String] = []
+        for part in reward.split(separator: ",") {
+            if let name = words[part.trimmingCharacters(in: .whitespaces)] {
+                names.append(name)
+            }
+        }
+        guard let last = names.last else { return "No reward page" }
+        if names.count == 1 { return "Ends with " + last }
+        return "Ends with " + names.dropLast().joined(separator: ", ") + " and " + last
+    }
+
+    // A short label for each ending's switch in the brief editor.
+    static func ending(_ ending: String) -> String {
+        switch ending {
+        case "certificate": "Certificate page"
+        case "bingo": "Bingo game (math)"
+        default: "Boss question"
         }
     }
 
