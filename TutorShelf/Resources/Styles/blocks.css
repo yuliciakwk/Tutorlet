@@ -4,18 +4,49 @@
    size or spacing here, change the matching height formula in Paginator.swift.
    A skin only sets colours and fonts. */
 
-/* ---------- Skins ---------- */
+/* ---------- Fonts (bundled with the app) ---------- */
+
+@font-face { font-family: 'Poppins'; font-weight: 400; src: url('Poppins-Regular.ttf'); }
+@font-face { font-family: 'Poppins'; font-weight: 500; src: url('Poppins-Medium.ttf'); }
+@font-face { font-family: 'Poppins'; font-weight: 600; src: url('Poppins-SemiBold.ttf'); }
+@font-face { font-family: 'Poppins'; font-weight: 700; src: url('Poppins-Bold.ttf'); }
+@font-face { font-family: 'Poppins'; font-weight: 800; src: url('Poppins-ExtraBold.ttf'); }
+
+/* ---------- Skins: colours, fonts and decoration only ----------
+   Sizes never change between skins. The colours (--accent, --band, --c1…--c4) come from
+   PageStyle on <body>, with the brief's colour level already applied. */
 
 .skin-plain {
-  --ink: #111111;
-  --muted: #555555;
-  --rule: #9A9A9A;
-  --soft: #B8B8B8;
-  --tint: #FFFFFF;
+  --ink: #111111; --muted: #555555; --rule: #9A9A9A; --soft: #B8B8B8; --tint: #FFFFFF;
   --font: -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --head-font: var(--font);
   --mono: ui-monospace, Menlo, monospace;
   --radius: 3px;
 }
+.skin-classic {
+  --ink: #26232F; --muted: #6B6878; --rule: #D5D2DE; --soft: #BDB9C9; --tint: #F4F2FA;
+  --font: -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --head-font: Georgia, 'Times New Roman', serif;
+  --mono: ui-monospace, Menlo, monospace;
+  --radius: 4px;
+}
+.skin-cozy {
+  --ink: #3A2E2E; --muted: #8A7470; --rule: #EAD9D3; --soft: #E3C7BF; --tint: #FFF4F1;
+  --font: 'Poppins', -apple-system, sans-serif;
+  --head-font: 'Poppins', -apple-system, sans-serif;
+  --mono: 'Poppins', -apple-system, sans-serif;
+  --radius: 12px;
+}
+.skin-game {
+  --ink: #1F1B2E; --muted: #6C6880; --rule: #DAD5EE; --soft: #C9C2E6; --tint: #F1EEFF;
+  --font: 'Poppins', -apple-system, sans-serif;
+  --head-font: 'Poppins', -apple-system, sans-serif;
+  --mono: 'Poppins', -apple-system, sans-serif;
+  --radius: 10px;
+}
+
+/* Section colour slots */
+.t1 { --tone: var(--c1); } .t2 { --tone: var(--c2); } .t3 { --tone: var(--c3); } .t4 { --tone: var(--c4); }
 
 /* ---------- Page ---------- */
 
@@ -43,8 +74,9 @@ h1, h2, p, b { font-size: inherit; }
 
 /* ---------- Header band, name and date, quick lesson ---------- */
 
-.hdr { padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
-.hdr h1 { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: 700; }
+.hdr { padding-bottom: 8px; border-bottom: 2px solid var(--accent); }
+.hdr h1 { font-family: var(--head-font); font-size: var(--fs-title); line-height: var(--lh-title); font-weight: 700; }
+.hdr .badge { display: none; }      /* the game skin's "LEVEL 2" circle */
 .hdr .meta { margin-top: 4px; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }
 .hdr.cont { padding-bottom: 6px; border-bottom-width: 1px; }
 .hdr.cont .meta { margin-top: 0; }
@@ -56,7 +88,8 @@ h1, h2, p, b { font-size: inherit; }
 .namedate .line { width: 120px; height: 14px; border-bottom: 1px solid var(--ink); }
 .namedate .line.wide { flex: 1; margin-right: 16px; }
 
-.lesson { border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 10px 12px; }
+.lesson { border: 1.5px solid var(--accent); border-radius: var(--radius); padding: 10px 12px; background: var(--tint); }
+.lesson .label { color: var(--accent); }
 .lesson .label {
   margin-bottom: 4px; font-size: var(--fs-s); line-height: var(--lh-s);
   font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
@@ -65,13 +98,14 @@ h1, h2, p, b { font-size: inherit; }
 
 /* ---------- Section bar ---------- */
 
-.sec { padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
-.sec h2 { min-height: var(--lh-head); font-size: var(--fs-head); line-height: var(--lh-head); font-weight: 700; }
+.sec { padding-bottom: 4px; border-bottom: 1px solid var(--tone, var(--rule)); }
+.sec h2 { min-height: var(--lh-head); font-family: var(--head-font); font-size: var(--fs-head); line-height: var(--lh-head); font-weight: 700; color: var(--tone, var(--ink)); }
+.skin-plain .sec { border-bottom-color: var(--rule); }
 .sec .instr { margin-top: 2px; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }
 
 /* ---------- Questions ---------- */
 
-.n { flex: none; width: var(--num-w); font-weight: 700; }
+.n { flex: none; width: var(--num-w); font-weight: 700; color: var(--accent); }
 .q { display: flex; }
 .qb { flex: 1; min-width: 0; }
 .abox {
@@ -121,7 +155,7 @@ h1, h2, p, b { font-size: inherit; }
 
 /* ---------- Tip and score strip ---------- */
 
-.tip { border-left: 3px solid var(--ink); background: var(--tint); padding: 8px 10px; }
+.tip { border-left: 3px solid var(--accent); background: var(--tint); padding: 8px 10px; }
 
 .score {
   height: var(--score-h); padding-top: 10px; border-top: 1px solid var(--rule);
@@ -131,7 +165,11 @@ h1, h2, p, b { font-size: inherit; }
 .score .label { font-weight: 700; }
 .score .stars { display: inline-flex; gap: 6px; }
 .score .line { display: inline-block; width: 40px; height: 14px; margin: 0 4px; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
-.icon { width: 18px; height: 18px; color: var(--ink); }
+.icon { width: 18px; height: 18px; color: var(--accent); }
+.rate-num {
+  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  border: 1.5px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 9px; font-weight: 700;
+}
 
 /* ---------- Answer key (tutor copy) ---------- */
 
@@ -155,20 +193,20 @@ h1, h2, p, b { font-size: inherit; }
 .bboard { display: grid; grid-auto-rows: var(--bingo-cell); gap: 6px; }
 .bcell {
   display: flex; align-items: center; justify-content: center; gap: 3px;
-  border: 1.5px solid var(--ink); border-radius: 6px; font-size: 16px; font-weight: 700;
+  border: 1.5px solid var(--accent); border-radius: 6px; font-size: 16px; font-weight: 700;
 }
 .bcell.free { font-size: 9px; letter-spacing: .06em; }
 .bcell.free .icon { width: 12px; height: 12px; }
 
 /* ---------- Certificate (a page of its own) ---------- */
 
-.cert { height: var(--content-h); border: 3px double var(--ink); padding: 10px; }
+.cert { height: var(--content-h); border: 3px double var(--accent); padding: 10px; }
 .cert-in {
   height: 100%; border: 1px solid var(--ink); padding: 40px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
 }
 .ct-label { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
-.cert-star { width: 72px; height: 72px; color: var(--ink); }
+.cert-star { width: 72px; height: 72px; color: var(--accent); }
 .cert h1 { font-size: 34px; line-height: 42px; font-weight: 800; }
 .ct-to, .ct-for { font-size: 13px; color: var(--muted); }
 .ct-line { width: 300px; height: 30px; border-bottom: 1px solid var(--ink); }
@@ -178,3 +216,34 @@ h1, h2, p, b { font-size: inherit; }
 .ct-sign small { font-size: 10px; color: var(--muted); }
 
 .knote { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }
+
+/* ---------- Skin decoration (headers and boxes are measured, so these never break a page) ---------- */
+
+/* Cozy: a soft tinted header card, no lesson border, dashed section lines */
+.skin-cozy .hdr:not(.cont) { background: var(--tint); border-bottom: 0; border-radius: var(--radius); padding: 12px 16px; }
+.skin-cozy .hdr:not(.cont) h1 { color: var(--accent); }
+.skin-cozy .lesson { border-color: transparent; }
+.skin-cozy .sec { border-bottom-style: dashed; }
+.skin-cozy .chip, .skin-cozy .abox { border-radius: 999px; }
+
+/* Game: a full-width band at the top of the page with a level badge */
+.skin-game .hdr:not(.cont) {
+  display: flex; align-items: center; gap: 14px;
+  margin: calc(-1 * var(--m-top)) calc(-1 * var(--m-side)) 0;
+  padding: 24px var(--m-side) 14px;
+  background: var(--band); border-bottom: 0; color: #FFFFFF;
+}
+.skin-game .hdr:not(.cont) .meta { color: rgba(255, 255, 255, .85); }
+.skin-game .hdr .badge {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
+  width: 52px; height: 52px; border-radius: 50%; background: #FFFFFF; color: var(--band);
+}
+.skin-game .hdr .badge small { font-size: 7px; line-height: 9px; font-weight: 700; letter-spacing: .08em; }
+.skin-game .hdr .badge b { font-size: 20px; line-height: 22px; font-weight: 800; }
+.skin-game .sec { border-bottom-width: 2px; }
+.skin-game .score { border-top: 2px solid var(--accent); }
+.skin-game .abox { border-color: var(--accent); border-width: 1.5px; }
+.skin-game .chip { border-color: var(--accent); }
+
+/* Classic: serif titles, one accent rule */
+.skin-classic .hdr:not(.cont) h1 { font-weight: 400; }

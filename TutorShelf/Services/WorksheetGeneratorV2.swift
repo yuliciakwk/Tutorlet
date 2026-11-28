@@ -52,8 +52,8 @@ enum WorksheetGeneratorV2 {
         // item while decoding; the answers go into the answer key in M4.
         progress("Laying out the pages…")
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
-                                                       partLabel: plan.partLabel ?? "Part",
-                                                       certificate: plan.certificate)
+                                                       certificate: plan.certificate,
+                                                       metrics: metrics(for: student, plan: plan))
 
         #if DEBUG
         // Per part: what was asked for and what came back, to see where extra pages come from.
@@ -74,11 +74,12 @@ enum WorksheetGeneratorV2 {
     // so it can be re-run on saved content for free (see EngineV2Debug).
     // One render: the tutor copy is every page plus the answer key; the student copy is the
     // same PDF without the key pages, so page numbers match in both.
-    static func render(parts: [PartContent], title: String, partLabel: String = "Part",
-                       certificate: String? = nil) async throws -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
+    static func render(parts: [PartContent], title: String, certificate: String? = nil,
+                       metrics base: BlockMetrics = .standard) async throws -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
         let started = ContinuousClock.now
         let css = try BlockRenderer.stylesheet()
-        let metrics = try await BlockMeasurer().measure(parts, metrics: .standard, css: css,
+        let partLabel = base.style.partLabel
+        let metrics = try await BlockMeasurer().measure(parts, metrics: base, css: css,
                                                         packTitle: title, partLabel: partLabel)
         let tutorName = UserDefaults.standard.string(forKey: "tutorName") ?? ""   // signs the certificate
         let layout = Paginator.layout(parts: parts, metrics: metrics, packTitle: title, partLabel: partLabel,
@@ -154,6 +155,20 @@ enum WorksheetGeneratorV2 {
             }
         }
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
+    }
+
+    // The sizes for the student's level and the look from their brief: the skin (plain only
+    // when the brief says so; otherwise the style picked on the plan screen), the plan's colours
+    // at the brief's colour level, and the brief's rating icons.
+    static func metrics(for student: Student, plan: PackPlan) -> BlockMetrics {
+        let brief = student.designBrief
+        let skin = brief?.skin == "plain" ? "plain" : student.worksheetStyle.lowercased()
+        var metrics = BlockMetrics.forLevel(student.level)
+        metrics.style = PageStyle.make(skin: skin, planPalette: plan.palette,
+                                       colorLevel: brief?.colorLevel ?? "balanced",
+                                       icons: brief?.iconStyle ?? "stars",
+                                       partLabel: plan.partLabel ?? "Part")
+        return metrics
     }
 
     // Whether this lesson is math, from its roadmap track (or the student's only track), or else

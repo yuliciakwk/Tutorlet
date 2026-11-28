@@ -70,17 +70,22 @@ struct WorksheetList: View {
             .buttonStyle(.bordered)
 
             #if DEBUG
-            // Engine v2 check (M2): lays out and draws the sample part, then shows the PDF.
-            Button {
-                Task {
-                    do {
-                        previewURL = try await EngineV2Debug.samplePDF()
-                    } catch {
-                        print("❌ v2 sample: \(error.localizedDescription)")
+            // Engine v2 check: lays out and draws the sample in the chosen skin, at this student's
+            // level, then shows the PDF. No Claude calls.
+            Menu {
+                ForEach(PageStyle.skins, id: \.self) { skin in
+                    Button(skin.capitalized) {
+                        Task {
+                            do {
+                                previewURL = try await EngineV2Debug.samplePDF(skin: skin, level: student.level)
+                            } catch {
+                                print("❌ v2 sample: \(error.localizedDescription)")
+                            }
+                        }
                     }
                 }
             } label: {
-                Text("Engine v2 sample PDF").frame(maxWidth: .infinity)
+                Text("Engine v2 sample PDF…").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
 

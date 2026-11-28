@@ -8,7 +8,8 @@ import Foundation
 // Both print the fit check in the Xcode console.
 @MainActor
 enum EngineV2Debug {
-    static func samplePDF() async throws -> URL {
+    // The sample in any skin, at the student's level, with the skin's own colours ("bright").
+    static func samplePDF(skin: String = "plain", level: String = "Intermediate") async throws -> URL {
         guard let part = PartContent.sample else {
             throw ContentError.unusable("the sample part didn't decode")
         }
@@ -29,15 +30,20 @@ enum EngineV2Debug {
             )],
             bingo: true
         )
-        return try await pdf(parts: [part, signBingo], title: "Engine v2 sample",
-                             certificate: "Negative Numbers Champion")
+        var metrics = BlockMetrics.forLevel(level)
+        metrics.style = PageStyle.make(skin: skin, planPalette: nil, colorLevel: "bright",
+                                       icons: ["plain": "stars", "classic": "circles", "cozy": "hearts", "game": "faces"][skin] ?? "stars",
+                                       partLabel: skin == "game" ? "Level" : "Part")
+        return try await pdf(parts: [part, signBingo], title: "Engine v2 sample (\(skin))",
+                             certificate: "Negative Numbers Champion", metrics: metrics)
     }
 
     static func lastPackPDF(for student: Student) async throws -> URL {
         guard let pack = lastPack(for: student) else {
             throw ContentError.unusable("no v2 pack yet: make one with the beta switch on first")
         }
-        return try await pdf(parts: pack.parts, title: pack.plan.title, certificate: pack.plan.certificate)
+        return try await pdf(parts: pack.parts, title: pack.plan.title, certificate: pack.plan.certificate,
+                             metrics: WorksheetGeneratorV2.metrics(for: student, plan: pack.plan))
     }
 
     // The last pack made on this device, or else the newest v2 pack saved to one of this student's lessons.
@@ -56,12 +62,12 @@ enum EngineV2Debug {
 
     // Same steps as a real pack after Claude: measure, lay out, draw, PDF (tutor copy). Then prints how much
     // room each page has left; with measured heights that is what you'll see on the page.
-    private static func pdf(parts: [PartContent], title: String, certificate: String? = nil) async throws -> URL {
+    private static func pdf(parts: [PartContent], title: String, certificate: String? = nil,
+                            metrics: BlockMetrics) async throws -> URL {
         let start = ContinuousClock.now
         let (layout, _, tutorPDF) = try await WorksheetGeneratorV2.render(parts: parts, title: title,
-                                                                         certificate: certificate)
+                                                                         certificate: certificate, metrics: metrics)
 
-        let metrics = BlockMetrics.standard
         for (index, page) in (layout.pages + layout.keyPages).enumerated() {
             let hasStrip = page.blocks.contains { if case .scoreStrip = $0.kind { return true } else { return false } }
             let empty = metrics.contentHeight - page.usedHeight * page.scale

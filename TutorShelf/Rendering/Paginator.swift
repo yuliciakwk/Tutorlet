@@ -63,7 +63,44 @@ nonisolated struct BlockMetrics: Equatable {
     // here, its measured height is used instead of the estimate below.
     var measured: [String: Double] = [:]
 
+    // The look (skin, colours, icons). Kept with the sizes because the measured heights
+    // depend on it (fonts, the game header band).
+    var style = PageStyle.plain
+
     static let standard = BlockMetrics()
+
+    // Sizes by age: Primary gets bigger text, boxes and writing lines; Secondary is smaller
+    // and denser. Intermediate is the standard.
+    static func forLevel(_ level: String) -> BlockMetrics {
+        var m = BlockMetrics()
+        switch level {
+        case "Primary":
+            m.fontSize = 14; m.lineHeight = 21
+            m.smallSize = 11; m.smallLine = 15
+            m.titleSize = 24; m.titleLine = 30
+            m.headingSize = 16; m.headingLine = 22
+            m.sumSize = 18; m.sumRowHeight = 38
+            m.numberWidth = 28; m.gap = 14
+            m.nameDateHeight = 28
+            m.answerBoxWidth = 130; m.answerBoxHeight = 34
+            m.chipHeight = 30; m.fillLine = 28; m.writingLine = 32
+            m.workSmall = 70; m.workMedium = 130; m.workLarge = 190
+            m.bingoCell = 52
+        case "Secondary":
+            m.fontSize = 11; m.lineHeight = 16
+            m.smallSize = 9.5; m.smallLine = 13
+            m.titleSize = 18; m.titleLine = 24
+            m.headingSize = 13; m.headingLine = 18
+            m.sumSize = 13; m.sumRowHeight = 28
+            m.gap = 10
+            m.answerBoxHeight = 26
+            m.fillLine = 22; m.writingLine = 24
+            m.workSmall = 54; m.workMedium = 96; m.workLarge = 150
+        default:
+            break
+        }
+        return m
+    }
 
     var contentWidth: Double { pageWidth - 2 * marginSide }
     var contentHeight: Double { pageHeight - marginTop - marginBottom - footerHeight }
@@ -97,7 +134,7 @@ nonisolated struct BlockMetrics: Equatable {
             return real
         }
         switch kind {
-        case .header(let title, _):
+        case .header(let title, _, _):
             // title, 4 gap, minutes line, 8 padding, 2 border
             return Double(lines(title, width: contentWidth, size: titleSize, bold: true)) * titleLine
                 + 4 + smallLine + 8 + 2
@@ -112,7 +149,7 @@ nonisolated struct BlockMetrics: Equatable {
                 height += 6 + text("Example: " + example, width: inner)
             }
             return height
-        case .sectionBar(let heading, let instructions):
+        case .sectionBar(let heading, let instructions, _):
             var height = Double(lines(heading, width: contentWidth, size: headingSize, bold: true)) * headingLine + 4 + 1
             if let instructions {
                 height += 2 + Double(lines(instructions, width: contentWidth, size: smallSize)) * smallLine
@@ -132,7 +169,7 @@ nonisolated struct BlockMetrics: Equatable {
         case .certificate:
             return contentHeight
         case .keyHeader:
-            return height(of: .header(title: "Answer key", minutes: 0))
+            return height(of: .header(title: "Answer key", minutes: 0, number: 0))
         case .keyRow(let answers):
             return answers.map(keyCellHeight).max() ?? lineHeight
         case .keyNote(let note):
@@ -246,11 +283,11 @@ nonisolated struct NumberedSum: Equatable {
 
 nonisolated struct PageBlock: Equatable {
     nonisolated enum Kind: Equatable {
-        case header(title: String, minutes: Int)       // first page of a part
+        case header(title: String, minutes: Int, number: Int)   // first page of a part
         case continued(title: String)                  // later pages of a part
         case nameDate
         case lesson(QuickLesson)
-        case sectionBar(heading: String, instructions: String?)
+        case sectionBar(heading: String, instructions: String?, tone: Int)   // tone: colour slot 1–4
         case sums([NumberedSum], layout: Arithmetic.Layout)   // one row of sums
         case question(number: Int, item: ContentItem)
         case tip(TipBox)
@@ -357,9 +394,9 @@ nonisolated enum Paginator {
         var finalParts: [PartContent] = []
         var trimmed = 0
 
-        for part in parts {
+        for (partIndex, part) in parts.enumerated() {
             var content = part
-            var built = blocks(for: content, metrics: metrics)
+            var built = blocks(for: content, number: partIndex + 1, metrics: metrics)
 
             // Each part starts a new page, and pages are filled from the top.
             var partPages = paginate(built.blocks, partTitle: part.title, metrics: metrics)
@@ -378,7 +415,7 @@ nonisolated enum Paginator {
                     for dropped in 1...limit {
                         guard let next = shorter.droppingOneItem() else { break }
                         shorter = next
-                        let attempt = blocks(for: shorter, metrics: metrics)
+                        let attempt = blocks(for: shorter, number: partIndex + 1, metrics: metrics)
                         if let squeezed = squeeze(attempt.blocks, partTitle: part.title, fewerThan: target, metrics: metrics) {
                             partPages = squeezed
                             content = shorter
@@ -416,7 +453,8 @@ nonisolated enum Paginator {
         for (index, part) in parts.enumerated() {
             let answers = keyAnswers(for: part)
             guard !answers.isEmpty else { continue }
-            blocks.append(PageBlock(.sectionBar(heading: "\(partLabel) \(index + 1) · \(part.title)", instructions: nil),
+            blocks.append(PageBlock(.sectionBar(heading: "\(partLabel) \(index + 1) · \(part.title)", instructions: nil,
+                                                tone: index % 4 + 1),
                                     metrics: metrics))
             let perRow = metrics.keyColumns
             for start in stride(from: 0, to: answers.count, by: perRow) {
@@ -462,9 +500,9 @@ nonisolated enum Paginator {
 
     // Every block of a part, in order: title, name and date, quick lesson, the bingo board
     // (if the part asks for one; its questions below are the calls), questions, score strip.
-    static func blocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
+    static func blocks(for part: PartContent, number: Int, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         let body = bodyBlocks(for: part, metrics: metrics)
-        var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes), metrics: metrics),
+        var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes, number: number), metrics: metrics),
                       PageBlock(.nameDate, metrics: metrics)]
         if let lesson = part.lesson {
             blocks.append(PageBlock(.lesson(lesson), metrics: metrics))
@@ -567,6 +605,7 @@ nonisolated enum Paginator {
     static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         var blocks: [PageBlock] = []
         var number = 0
+        var shownSections = 0          // gives each section heading the next colour slot
 
         for section in part.sections {
             var sectionBlocks: [PageBlock] = []
@@ -619,7 +658,9 @@ nonisolated enum Paginator {
             // A section with nothing to show gets no heading either.
             guard !sectionBlocks.isEmpty else { continue }
             if !section.heading.isEmpty || section.instructions != nil {
-                blocks.append(PageBlock(.sectionBar(heading: section.heading, instructions: section.instructions),
+                shownSections += 1
+                blocks.append(PageBlock(.sectionBar(heading: section.heading, instructions: section.instructions,
+                                                    tone: (shownSections - 1) % 4 + 1),
                                     metrics: metrics))
             }
             blocks += sectionBlocks

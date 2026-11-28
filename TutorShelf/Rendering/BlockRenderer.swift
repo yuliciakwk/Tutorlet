@@ -21,7 +21,7 @@ nonisolated enum BlockRenderer {
     // The tutor copy adds the answer key at the end. Question pages are numbered the same in
     // both copies ("Page 3 of 7"); key pages have their own count.
     static func document(for layout: PackLayout, title: String, css: String,
-                         metrics: BlockMetrics = .standard, skin: String = "plain",
+                         metrics: BlockMetrics = .standard,
                          includeAnswerKey: Bool = false) -> String {
         var pageList = layout.pages.enumerated().map { index, page in
             pageHTML(page, footer: "Page \(index + 1) of \(layout.pages.count)", metrics: metrics)
@@ -44,7 +44,7 @@ nonisolated enum BlockRenderer {
         \(css)
         </style>
         </head>
-        <body class="skin-\(skin)" style="\(variables(metrics))">
+        <body class="skin-\(metrics.style.skin)" style="\(variables(metrics))">
         \(symbols)
         \(pages)
         </body>
@@ -89,7 +89,7 @@ nonisolated enum BlockRenderer {
     }
 
     // One column as wide as the page's content, with each block at its natural height.
-    static func measuringDocument(_ blocks: [String], css: String, metrics: BlockMetrics, skin: String = "plain") -> String {
+    static func measuringDocument(_ blocks: [String], css: String, metrics: BlockMetrics) -> String {
         let items = blocks.map { "<div class=\"blk\">\($0)</div>" }.joined()
         return """
         <!DOCTYPE html>
@@ -101,7 +101,7 @@ nonisolated enum BlockRenderer {
         \(css)
         </style>
         </head>
-        <body class="skin-\(skin)" style="\(variables(metrics))">
+        <body class="skin-\(metrics.style.skin)" style="\(variables(metrics))">
         \(symbols)
         <div class="measure" style="width:\(px(metrics.contentWidth));display:flex;flex-direction:column">\(items)</div>
         </body>
@@ -122,8 +122,11 @@ nonisolated enum BlockRenderer {
     // `stretch` is how much taller (or shorter) the paginator made a work box or writing area.
     static func html(for kind: PageBlock.Kind, stretch: Double = 0, metrics: BlockMetrics) -> String {
         switch kind {
-        case .header(let title, let minutes):
-            return "<div class=\"hdr\"><h1>\(escape(title))</h1><div class=\"meta\">\(minutes) minutes</div></div>"
+        case .header(let title, let minutes, let number):
+            // The badge ("LEVEL 2") only shows in the game skin.
+            let badge = "<div class=\"badge\"><small>\(escape(metrics.style.partLabel.uppercased()))</small><b>\(number)</b></div>"
+            return "<div class=\"hdr\">\(badge)<div class=\"htext\"><h1>\(escape(title))</h1>"
+                + "<div class=\"meta\">\(minutes) minutes</div></div></div>"
 
         case .continued(let title):
             return "<div class=\"hdr cont\"><div class=\"meta\">\(escape(title)) · continued</div></div>"
@@ -135,9 +138,9 @@ nonisolated enum BlockRenderer {
             let example = lesson.example.map { "<p class=\"ex\"><b>Example:</b> \(escape($0))</p>" } ?? ""
             return "<div class=\"lesson\"><div class=\"label\">Quick lesson</div><p>\(escape(lesson.text))</p>\(example)</div>"
 
-        case .sectionBar(let heading, let instructions):
+        case .sectionBar(let heading, let instructions, let tone):
             let instr = instructions.map { "<p class=\"instr\">\(escape($0))</p>" } ?? ""
-            return "<div class=\"sec\"><h2>\(escape(heading))</h2>\(instr)</div>"
+            return "<div class=\"sec t\(tone)\"><h2>\(escape(heading))</h2>\(instr)</div>"
 
         case .sums(let row, .inline):
             let cells = row.map { item in
@@ -191,15 +194,15 @@ nonisolated enum BlockRenderer {
             """
 
         case .keyHeader(let packTitle):
-            return "<div class=\"hdr\"><h1>Answer key</h1><div class=\"meta\">For the tutor · \(escape(packTitle))</div></div>"
+            return "<div class=\"hdr key\"><div class=\"htext\"><h1>Answer key</h1>"
+                + "<div class=\"meta\">For the tutor · \(escape(packTitle))</div></div></div>"
 
         case .keyRow(let answers):
             return "<div class=\"krow\">\(answers.map(keyCell).joined())</div>"
 
         case .scoreStrip(let questions):
-            let stars = String(repeating: "<svg class=\"icon\"><use href=\"#star\"/></svg>", count: 5)
             return "<div class=\"score\"><span class=\"label\">How did it go?</span>"
-                + "<span class=\"stars\">\(stars)</span>"
+                + "<span class=\"stars\">\(ratingIcons(metrics.style.icons))</span>"
                 + "<span>Score <span class=\"line\"></span> / \(questions)</span></div>"
         }
     }
@@ -352,6 +355,18 @@ nonisolated enum BlockRenderer {
         "<div class=\"krow\">\(keyCell(KeyAnswer(number: 0, answer: answer.answer)))</div>"
     }
 
+    // Five rating icons in the brief's choice: stars, hearts, faces (unhappy to happy) or 1–5.
+    static func ratingIcons(_ icons: String) -> String {
+        (1...5).map { index in
+            switch icons {
+            case "hearts": return "<svg class=\"icon\"><use href=\"#heart\"/></svg>"
+            case "faces": return "<svg class=\"icon\"><use href=\"#face\(index)\"/></svg>"
+            case "circles": return "<span class=\"rate-num\">\(index)</span>"
+            default: return "<svg class=\"icon\"><use href=\"#star\"/></svg>"
+            }
+        }.joined()
+    }
+
     // A blank (___) is drawn 64pt wide; for height estimates it counts as 12 letters.
     static func blankAsLetters(_ text: String) -> String {
         text.replacing(/_{2,}/, with: String(repeating: "x", count: 12))
@@ -377,7 +392,7 @@ nonisolated enum BlockRenderer {
         ]
         return values
             .map { "--\($0.0):\(px($0.1))" }
-            .joined(separator: ";") + ";--key-cols:\(m.keyColumns)"
+            .joined(separator: ";") + ";--key-cols:\(m.keyColumns);" + m.style.cssVariables
     }
 
     static func px(_ value: Double) -> String {
@@ -394,6 +409,12 @@ nonisolated enum BlockRenderer {
     static let symbols = """
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.6 3.3 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="face1" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 16.8Q12 13 16 16.8"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face2" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 16.2Q12 14.4 15.5 16.2"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face3" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 15.5H15.5"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face4" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 14.6Q12 16.6 15.5 14.6"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face5" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 14Q12 18.4 16.2 14"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
     </svg>
     """
 }

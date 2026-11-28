@@ -1,0 +1,67 @@
+import Foundation
+
+// Engine v2: how the pages look. A skin sets colours, fonts and decoration in blocks.css;
+// sizes always come from BlockMetrics, so every skin lays out exactly the same way.
+nonisolated struct PageStyle: Equatable {
+    var skin = "plain"                    // plain, classic, cozy or game
+    var palette: [String: String] = [:]   // --accent, --band, --c1…--c4 as hex, colour level applied
+    var icons = "stars"                   // score strip: stars, hearts, faces or circles
+    var partLabel = "Part"                // the game header badge: "LEVEL 2"
+
+    static let plain = PageStyle(palette: PageStyle.palette(for: "plain", from: nil, colorLevel: "calm"))
+    static let skins = ["plain", "classic", "cozy", "game"]
+
+    // The style for a pack: the skin (plain only when the brief asks for it), the plan's
+    // palette if it has one, the brief's colour level and rating icons.
+    static func make(skin: String, planPalette: [String: String]?, colorLevel: String,
+                     icons: String, partLabel: String) -> PageStyle {
+        let skin = skins.contains(skin) ? skin : "classic"
+        return PageStyle(skin: skin,
+                         palette: palette(for: skin, from: planPalette, colorLevel: colorLevel),
+                         icons: ["stars", "hearts", "faces", "circles"].contains(icons) ? icons : "stars",
+                         partLabel: partLabel)
+    }
+
+    // Each skin's own colours, used when the plan has none (or a colour isn't a valid hex).
+    static let defaults: [String: [String: String]] = [
+        "plain":   ["--accent": "#111111", "--band": "#111111",
+                    "--c1": "#111111", "--c2": "#111111", "--c3": "#111111", "--c4": "#111111"],
+        "classic": ["--accent": "#3B4A8C", "--band": "#3B4A8C",
+                    "--c1": "#3B4A8C", "--c2": "#2F7A6B", "--c3": "#A3532E", "--c4": "#6B4C9A"],
+        "cozy":    ["--accent": "#C4566E", "--band": "#C4566E",
+                    "--c1": "#C4566E", "--c2": "#D98A3D", "--c3": "#4E9C8A", "--c4": "#7A6CC4"],
+        "game":    ["--accent": "#5B3FD0", "--band": "#5B3FD0",
+                    "--c1": "#5B3FD0", "--c2": "#E0457B", "--c3": "#1E9E6A", "--c4": "#F08A00"],
+    ]
+
+    // Plain stays black and white. Otherwise the plan's colours win, then the colour level
+    // decides how many are used: calm = one colour, balanced = two alternating, bright = all four.
+    static func palette(for skin: String, from plan: [String: String]?, colorLevel: String) -> [String: String] {
+        var colors = defaults[skin] ?? defaults["classic"] ?? [:]
+        guard skin != "plain" else { return colors }
+        for (key, value) in plan ?? [:] where colors[key] != nil && isHex(value) {
+            colors[key] = value
+        }
+        let main = colors["--accent"] ?? "#111111"
+        let second = colors["--c2"] ?? main
+        switch colorLevel {
+        case "calm":
+            for slot in ["--c1", "--c2", "--c3", "--c4"] { colors[slot] = main }
+        case "balanced":
+            colors["--c1"] = main; colors["--c3"] = main
+            colors["--c2"] = second; colors["--c4"] = second
+        default:
+            break
+        }
+        return colors
+    }
+
+    static func isHex(_ text: String) -> Bool {
+        text.wholeMatch(of: /#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})/) != nil
+    }
+
+    // For the <body> style attribute.
+    var cssVariables: String {
+        palette.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ";")
+    }
+}

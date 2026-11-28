@@ -25,8 +25,8 @@ final class BlockMeasurer: NSObject, WKNavigationDelegate {
                  packTitle: String = "", partLabel: String = "Part") async throws -> BlockMetrics {
         var keys: [String] = []
         var seen: Set<String> = []
-        for part in parts {
-            for block in Paginator.blocks(for: part, metrics: metrics).blocks {
+        for (index, part) in parts.enumerated() {
+            for block in Paginator.blocks(for: part, number: index + 1, metrics: metrics).blocks {
                 if let key = BlockRenderer.measureKey(block.kind, metrics: metrics), seen.insert(key).inserted {
                     keys.append(key)
                 }
@@ -38,7 +38,8 @@ final class BlockMeasurer: NSObject, WKNavigationDelegate {
         }
         // The answer key's own heading and part headings.
         let keyHeadings = [PageBlock.Kind.keyHeader(packTitle: packTitle)]
-            + parts.enumerated().map { PageBlock.Kind.sectionBar(heading: "\(partLabel) \($0.offset + 1) · \($0.element.title)", instructions: nil) }
+            + parts.enumerated().map { PageBlock.Kind.sectionBar(heading: "\(partLabel) \($0.offset + 1) · \($0.element.title)",
+                                                         instructions: nil, tone: $0.offset % 4 + 1) }
         let keyNotes = parts.compactMap { Paginator.bingoNote(for: $0) }.map { PageBlock.Kind.keyNote($0) }
         for kind in keyHeadings + keyNotes {
             if let key = BlockRenderer.measureKey(kind, metrics: metrics), seen.insert(key).inserted {
