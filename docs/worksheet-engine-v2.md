@@ -142,12 +142,13 @@ Changed (small):
   No UI. Check: the sample decodes and every arithmetic answer is right.
 - [x] **M2 Renderer + plain skin + paginator.** `blocks.css` (plain skin), `BlockRenderer`, `Paginator`.
   A debug button renders the sample part to a PDF. Check: pages fit, nothing overlaps.
-- [ ] **M3 Content step behind the switch.** `content-prompt.txt`, `WorksheetGeneratorV2`, the toggle.
+- [x] **M3 Content step behind the switch.** `content-prompt.txt`, `WorksheetGeneratorV2`, the toggle.
   Check: a real pack in under 45 s, `⏱` lines in the console.
   The prompt tells Claude to put every calculation the app can do in an `arithmetic` item (whole numbers
   only until M6), and only use `short`/`word` for answers the app can't compute.
 - [ ] **M4 Answer key + student/tutor copies.**
-- [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate.
+- [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate. Until then the paginator
+  skips these items and `content-prompt.txt` doesn't offer them; M5 adds them to the prompt.
 - [ ] **M6 More math the app computes.** New item types, each a `ContentItem` case plus a `MathEngine.solve`:
   `decimal` (2.5 + 1.3, using `Decimal`), `fraction` (1/2 + 1/4 = 3/4, simplified), `round` (4,682 to the
   nearest 100), `fractionOf` (1/4 of 12). Optional `check` on word problems (e.g. `"4000 × 100"`): the app
