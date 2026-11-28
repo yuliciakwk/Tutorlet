@@ -1,0 +1,591 @@
+import Foundation
+
+// Engine v2 layout. Turns a part's content into blocks with known heights,
+// then places them on 612 × 792 pages before anything is drawn.
+// A block that won't fit goes to the next page, so there's no measuring and fixing afterwards.
+
+// Every size used on a page, in points. BlockRenderer passes these to blocks.css as
+// CSS variables, so the heights worked out here are the heights that get drawn.
+nonisolated struct BlockMetrics: Equatable {
+    // Page
+    var pageWidth = 612.0
+    var pageHeight = 792.0
+    var marginTop = 40.0
+    var marginSide = 48.0
+    var marginBottom = 24.0
+    var footerHeight = 22.0
+    var gap = 12.0                    // space between blocks
+    var numberWidth = 24.0            // the "1." column
+
+    // Text
+    var fontSize = 12.0, lineHeight = 18.0
+    var smallSize = 10.0, smallLine = 14.0
+    var titleSize = 20.0, titleLine = 26.0
+    var headingSize = 14.0, headingLine = 20.0
+    var sumSize = 15.0
+
+    // Fixed-size parts
+    var nameDateHeight = 24.0
+    var answerBoxWidth = 120.0
+    var answerBoxHeight = 28.0
+    var sumRowHeight = 30.0           // one row of inline sums: 24 + 17 = ☐
+    var verticalSumHeight = 80.0      // one row of column sums
+    var inlineSumsPerRow = 2
+    var verticalSumsPerRow = 4
+    var chipHeight = 26.0
+    var chipGap = 10.0
+    var chipRowGap = 6.0
+    var fillLine = 24.0               // taller lines leave room to write in the blank
+    var writingLine = 26.0
+    var workSmall = 60.0, workMedium = 110.0, workLarge = 170.0
+    var scoreStripHeight = 36.0
+    var keyColumns = 3                // answers per row in the answer key
+
+    // Filling empty space (see Paginator.fill)
+    var maxWorkGrowth = 100.0         // a work box can get this much taller
+    var maxExtraLines = 3             // writing gets up to this many extra lines
+    var maxExtraGap = 48.0            // then questions spread apart by up to this much
+    var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
+    var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
+    var sparsePage = 0.6              // a last page less full than this gets squeezed or trimmed
+    var bottomAir = 8.0               // never fill right up to the footer
+
+    // Estimates, used only when a block wasn't measured (for example in a test without a web view).
+    // Average letter width as a share of the font size.
+    var letterWidth = 0.5
+    var boldLetterWidth = 0.55
+
+    // Real heights from BlockMeasurer, keyed by BlockRenderer.measureKey. When a block is in
+    // here, its measured height is used instead of the estimate below.
+    var measured: [String: Double] = [:]
+
+    static let standard = BlockMetrics()
+
+    var contentWidth: Double { pageWidth - 2 * marginSide }
+    var contentHeight: Double { pageHeight - marginTop - marginBottom - footerHeight }
+    var bodyWidth: Double { contentWidth - numberWidth }
+
+    // How many lines a piece of text takes at a given width.
+    func lines(_ text: String, width: Double, size: Double? = nil, bold: Bool = false) -> Int {
+        let perLetter = (size ?? fontSize) * (bold ? boldLetterWidth : letterWidth)
+        let usable = width * 0.95     // lines end early, because words aren't split
+        return text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { max(1, Int((Double($0.count) * perLetter / usable).rounded(.up))) }
+            .reduce(0, +)
+    }
+
+    func textWidth(_ text: String, size: Double? = nil) -> Double {
+        Double(text.count) * (size ?? fontSize) * letterWidth
+    }
+
+    func workHeight(_ work: WordProblem.WorkSpace) -> Double {
+        switch work {
+        case .small: return workSmall
+        case .medium: return workMedium
+        case .large: return workLarge
+        }
+    }
+
+    // MARK: - Block heights (each matches its rules in blocks.css)
+
+    func height(of kind: PageBlock.Kind) -> Double {
+        if let key = BlockRenderer.measureKey(kind, metrics: self), let real = measured[key] {
+            return real
+        }
+        switch kind {
+        case .header(let title, _):
+            // title, 4 gap, minutes line, 8 padding, 2 border
+            return Double(lines(title, width: contentWidth, size: titleSize, bold: true)) * titleLine
+                + 4 + smallLine + 8 + 2
+        case .continued:
+            return smallLine + 6 + 1
+        case .nameDate:
+            return nameDateHeight
+        case .lesson(let lesson):
+            let inner = contentWidth - 2 * 12 - 3          // padding and borders
+            var height = 3 + 20 + smallLine + 4 + text(lesson.text, width: inner)
+            if let example = lesson.example {
+                height += 6 + text("Example: " + example, width: inner)
+            }
+            return height
+        case .sectionBar(let heading, let instructions):
+            var height = Double(lines(heading, width: contentWidth, size: headingSize, bold: true)) * headingLine + 4 + 1
+            if let instructions {
+                height += 2 + Double(lines(instructions, width: contentWidth, size: smallSize)) * smallLine
+            }
+            return height
+        case .sums(_, let layout):
+            return layout == .inline ? sumRowHeight : verticalSumHeight
+        case .question(_, let item):
+            return questionHeight(item)
+        case .tip(let tip):
+            return 16 + text("Tip: " + tip.text, width: contentWidth - 3 - 20)
+        case .scoreStrip:
+            return scoreStripHeight
+        case .keyHeader:
+            return height(of: .header(title: "Answer key", minutes: 0))
+        case .keyRow(let answers):
+            return answers.map(keyCellHeight).max() ?? lineHeight
+        }
+    }
+
+    // One answer in the key, measured on its own at the key's column width.
+    func keyCellHeight(_ answer: KeyAnswer) -> Double {
+        if let real = measured[BlockRenderer.keyCellKey(answer)] { return real }
+        let columns = Double(keyColumns)
+        let column = (contentWidth - 16 * (columns - 1)) / columns - numberWidth
+        return Double(lines(answer.answer, width: column)) * lineHeight
+    }
+
+    private func questionHeight(_ item: ContentItem) -> Double {
+        switch item {
+        case .short(let x):
+            return max(text(x.prompt, width: bodyWidth - answerBoxWidth - 10), answerBoxHeight)
+        case .choice(let x):
+            let rows = Double(chipRows(x.options))
+            return text(x.prompt, width: bodyWidth) + 6 + rows * chipHeight + (rows - 1) * chipRowGap
+        case .fill(let x):
+            return Double(lines(BlockRenderer.blankAsLetters(x.text), width: bodyWidth)) * fillLine
+        case .word(let x):
+            return text(x.prompt, width: bodyWidth) + 6 + workHeight(x.work) + 6 + answerBoxHeight
+        case .written(let x):
+            return text(x.prompt, width: bodyWidth) + Double(x.lines) * writingLine
+        case .arithmetic:
+            return sumRowHeight
+        case .numberLine, .tenFrame, .barModel, .tip:
+            return 0                  // drawn as their own blocks (tips now, visuals in M5)
+        }
+    }
+
+    // MARK: - Stretchy blocks: word problems (work box) and writing (lines)
+
+    // How much a block can give up when space is tight: work boxes down to about half
+    // (never below small), writing down to 2 lines.
+    func shrinkRoom(_ kind: PageBlock.Kind) -> Double {
+        switch kind {
+        case .question(_, .word(let x)):
+            let full = workHeight(x.work)
+            return full - max(workSmall, full * 0.55)
+        case .question(_, .written(let x)):
+            return Double(max(x.lines - 2, 0)) * writingLine
+        default:
+            return 0
+        }
+    }
+
+    // How much a block can take when there's space to spare.
+    func growRoom(_ kind: PageBlock.Kind) -> Double {
+        switch kind {
+        case .question(_, .word): return maxWorkGrowth
+        case .question(_, .written): return Double(maxExtraLines) * writingLine
+        default: return 0
+        }
+    }
+
+    private func text(_ text: String, width: Double) -> Double {
+        Double(lines(text, width: width)) * lineHeight
+    }
+
+    // How many rows the "circle one" chips wrap onto.
+    func chipRows(_ options: [String]) -> Int {
+        var rows = 1
+        var x = 0.0
+        for option in options {
+            let width = min(textWidth(option) + 22, bodyWidth)   // 20 padding + 2 border
+            if x > 0 && x + chipGap + width > bodyWidth {
+                rows += 1
+                x = width
+            } else {
+                x += (x > 0 ? chipGap : 0) + width
+            }
+        }
+        return rows
+    }
+}
+
+// MARK: - Blocks and pages
+
+nonisolated struct KeyAnswer: Equatable {
+    var number: Int
+    var answer: String
+}
+
+nonisolated struct NumberedSum: Equatable {
+    var number: Int
+    var sum: Arithmetic
+}
+
+nonisolated struct PageBlock: Equatable {
+    nonisolated enum Kind: Equatable {
+        case header(title: String, minutes: Int)       // first page of a part
+        case continued(title: String)                  // later pages of a part
+        case nameDate
+        case lesson(QuickLesson)
+        case sectionBar(heading: String, instructions: String?)
+        case sums([NumberedSum], layout: Arithmetic.Layout)   // one row of sums
+        case question(number: Int, item: ContentItem)
+        case tip(TipBox)
+        case scoreStrip(questions: Int)
+        case keyHeader(packTitle: String)              // first answer-key page
+        case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
+    }
+
+    var kind: Kind
+    var height: Double
+    // Added to (or, when negative, taken from) the work box or writing lines.
+    // Already counted in `height`. Writing changes by whole lines.
+    var stretch = 0.0
+
+    init(_ kind: Kind, metrics: BlockMetrics) {
+        self.kind = kind
+        self.height = metrics.height(of: kind)
+    }
+
+    var isWriting: Bool {
+        if case .question(_, .written) = kind { return true } else { return false }
+    }
+
+    func canGrow(metrics: BlockMetrics) -> Bool {
+        metrics.growRoom(kind) - stretch >= (isWriting ? metrics.writingLine : 1)
+    }
+
+    // Grows the block by up to `amount` (or shrinks it, if negative), within its limits.
+    // Returns how much its height really changed.
+    @discardableResult
+    mutating func stretch(by amount: Double, metrics: BlockMetrics) -> Double {
+        var target = min(max(stretch + amount, -metrics.shrinkRoom(kind)), metrics.growRoom(kind))
+        if isWriting {
+            target = (target / metrics.writingLine).rounded(.down) * metrics.writingLine
+        }
+        let change = target - stretch
+        stretch = target
+        height += change
+        return change
+    }
+}
+
+nonisolated struct LaidOutPage: Equatable {
+    var partTitle: String
+    var gap: Double                // space between blocks
+    var blocks: [PageBlock] = []
+    var usedHeight = 0.0
+    var scale = 1.0                // below 1 when a squeezed page is drawn slightly smaller
+    var extraSpace = 0.0           // added above each block where spreadsAbove is true
+    var isAnswerKey = false
+
+    // Where extra space may go when a page is spread out: above questions and section headings
+    // in the middle of the page. Not between the title, name/date and lesson at the top, not
+    // between a heading and its first question, and not above the score strip (it sits at the bottom).
+    func spreadsAbove(_ index: Int) -> Bool {
+        guard index > 0 else { return false }
+        func isTop(_ kind: PageBlock.Kind) -> Bool {
+            switch kind {
+            case .header, .continued, .nameDate, .lesson, .keyHeader: return true
+            default: return false
+            }
+        }
+        let block = blocks[index].kind
+        let above = blocks[index - 1].kind
+        if isTop(block) || isTop(above) { return false }
+        if case .scoreStrip = block { return false }
+        if case .sectionBar = above { return false }
+        return true
+    }
+
+    // Anything other than a "continued" header
+    var hasContent: Bool {
+        blocks.contains { if case .continued = $0.kind { return false } else { return true } }
+    }
+
+    func height(adding extra: Double) -> Double {
+        usedHeight + (blocks.isEmpty ? 0 : gap) + extra
+    }
+
+    mutating func add(_ block: PageBlock) {
+        usedHeight = height(adding: block.height)
+        blocks.append(block)
+    }
+}
+
+nonisolated struct PackLayout: Equatable {
+    var pages: [LaidOutPage]
+    var parts: [PartContent]       // the content as laid out, after any trimming: save this one
+    var skippedItems: Int          // number lines, ten-frames and bar models, until M5
+    var trimmedItems: Int          // questions dropped so a part fits its pages
+    var keyPages: [LaidOutPage]    // the answer key, for the tutor copy only
+}
+
+// MARK: - Paginator
+
+nonisolated enum Paginator {
+
+    static func layout(parts: [PartContent], metrics: BlockMetrics = .standard,
+                       packTitle: String = "", partLabel: String = "Part") -> PackLayout {
+        var pages: [LaidOutPage] = []
+        var finalParts: [PartContent] = []
+        var skipped = 0
+        var trimmed = 0
+
+        for part in parts {
+            var content = part
+            var built = blocks(for: content, metrics: metrics)
+
+            // Each part starts a new page, and pages are filled from the top.
+            var partPages = paginate(built.blocks, partTitle: part.title, metrics: metrics)
+
+            // A mostly empty last page (a few leftover questions, or just the score strip):
+            // first try squeezing the part onto one page fewer.
+            if isSparse(partPages, metrics: metrics) {
+                let target = partPages.count
+                if let squeezed = squeeze(built.blocks, partTitle: part.title, fewerThan: target, metrics: metrics) {
+                    partPages = squeezed
+                } else {
+                    // Still too long: drop a few questions (at most 1 in 4) from the longest
+                    // section until it fits. Claude wrote more than the pages it was asked for.
+                    var shorter = content
+                    let limit = max(1, content.drawnItemCount / 4)
+                    for dropped in 1...limit {
+                        guard let next = shorter.droppingOneItem() else { break }
+                        shorter = next
+                        let attempt = blocks(for: shorter, metrics: metrics)
+                        if let squeezed = squeeze(attempt.blocks, partTitle: part.title, fewerThan: target, metrics: metrics) {
+                            partPages = squeezed
+                            content = shorter
+                            built = attempt
+                            trimmed += dropped
+                            break
+                        }
+                    }
+                }
+            }
+
+            for index in partPages.indices where partPages[index].scale == 1 {
+                fill(&partPages[index], metrics: metrics)
+            }
+            pages += partPages
+            finalParts.append(content)
+            skipped += built.skipped
+        }
+        let key = answerKey(for: finalParts, packTitle: packTitle, partLabel: partLabel, metrics: metrics)
+        return PackLayout(pages: pages, parts: finalParts, skippedItems: skipped, trimmedItems: trimmed, keyPages: key)
+    }
+
+    // MARK: - Answer key
+
+    // Built from the parts as laid out (after any trimming), so it always matches the pages.
+    // Not spread out like question pages: a key reads best compact.
+    static func answerKey(for parts: [PartContent], packTitle: String, partLabel: String,
+                          metrics: BlockMetrics) -> [LaidOutPage] {
+        var blocks = [PageBlock(.keyHeader(packTitle: packTitle), metrics: metrics)]
+        for (index, part) in parts.enumerated() {
+            let answers = keyAnswers(for: part)
+            guard !answers.isEmpty else { continue }
+            blocks.append(PageBlock(.sectionBar(heading: "\(partLabel) \(index + 1) · \(part.title)", instructions: nil),
+                                    metrics: metrics))
+            let perRow = metrics.keyColumns
+            for start in stride(from: 0, to: answers.count, by: perRow) {
+                blocks.append(PageBlock(.keyRow(Array(answers[start..<min(start + perRow, answers.count)])), metrics: metrics))
+            }
+        }
+        var pages = paginate(blocks, partTitle: "Answer key", metrics: metrics)
+        for index in pages.indices { pages[index].isAnswerKey = true }
+        return pages
+    }
+
+    // Every numbered question's answer, numbered exactly as on the pages (bodyBlocks).
+    static func keyAnswers(for part: PartContent) -> [KeyAnswer] {
+        var number = 0
+        var answers: [KeyAnswer] = []
+        for item in part.sections.flatMap(\.items) where item.isNumbered {
+            number += 1
+            answers.append(KeyAnswer(number: number, answer: MathEngine.answer(for: item) ?? "Answers will vary"))
+        }
+        return answers
+    }
+
+    // Every block of a part, in order: title, name and date, quick lesson, questions, score strip.
+    static func blocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], skipped: Int) {
+        let body = bodyBlocks(for: part, metrics: metrics)
+        var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes), metrics: metrics),
+                      PageBlock(.nameDate, metrics: metrics)]
+        if let lesson = part.lesson {
+            blocks.append(PageBlock(.lesson(lesson), metrics: metrics))
+        }
+        blocks += body.blocks
+        blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
+        return (blocks, body.skipped)
+    }
+
+    static func isSparse(_ pages: [LaidOutPage], metrics: BlockMetrics) -> Bool {
+        guard pages.count > 1, let last = pages.last else { return false }
+        return last.usedHeight < metrics.contentHeight * metrics.sparsePage
+    }
+
+    // Tries to fit a part on fewer pages: smallest work boxes and writing, tighter spacing,
+    // and then, if needed, pages drawn slightly smaller (94%, then 88%). nil if it can't.
+    static func squeeze(_ blocks: [PageBlock], partTitle: String, fewerThan count: Int,
+                        metrics: BlockMetrics) -> [LaidOutPage]? {
+        let tight = blocks.map { original -> PageBlock in
+            var block = original
+            block.stretch(by: -.greatestFiniteMagnitude, metrics: metrics)
+            return block
+        }
+        for scale in [1.0] + metrics.squeezeScales {
+            var pages = paginate(tight, partTitle: partTitle, metrics: metrics,
+                                 room: metrics.contentHeight / scale, gap: metrics.tightGap)
+            guard pages.count < count else { continue }
+            for index in pages.indices {
+                pages[index].scale = min(1, metrics.contentHeight / pages[index].usedHeight)
+            }
+            return pages
+        }
+        return nil
+    }
+
+    // Uses up a page's empty space: first taller work boxes and extra writing lines,
+    // shared out evenly, then more space between the questions in the middle of the page.
+    // The score strip sits at the bottom of the page whatever is left (see blocks.css).
+    static func fill(_ page: inout LaidOutPage, metrics: BlockMetrics) {
+        for _ in 0..<3 {     // a few rounds, since a block that hits its limit leaves space for the rest
+            let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
+            let stretchy = page.blocks.indices.filter { page.blocks[$0].canGrow(metrics: metrics) }
+            guard spare >= 12, !stretchy.isEmpty else { break }
+            let each = spare / Double(stretchy.count)
+            for index in stretchy {
+                page.usedHeight += page.blocks[index].stretch(by: each, metrics: metrics)
+            }
+        }
+
+        let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
+        let spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+        if spots > 0, spare > 0 {
+            let extra = min(spare / spots, metrics.maxExtraGap)
+            page.extraSpace = extra
+            page.usedHeight += extra * spots
+        }
+    }
+
+    // Places blocks top to bottom, starting a new page when the next one won't fit.
+    // `room` and `gap` default to the normal page; squeeze() passes a tighter gap and more room.
+    static func paginate(_ blocks: [PageBlock], partTitle: String, metrics: BlockMetrics,
+                         room: Double? = nil, gap: Double? = nil) -> [LaidOutPage] {
+        let room = room ?? metrics.contentHeight
+        let gap = gap ?? metrics.gap
+        var pages: [LaidOutPage] = []
+        var page = LaidOutPage(partTitle: partTitle, gap: gap)
+
+        for (index, original) in blocks.enumerated() {
+            var block = original
+            var needed = block.height
+            // Keep a section heading on the same page as its first question.
+            if case .sectionBar = block.kind, index + 1 < blocks.count {
+                needed += gap + blocks[index + 1].height
+            }
+
+            let over = page.height(adding: needed) - room
+            if over > 0 && page.hasContent {
+                // Slightly too big? A smaller work box or fewer lines may let it stay on this page.
+                var smaller = block
+                if -smaller.stretch(by: -over, metrics: metrics) >= over {
+                    block = smaller
+                } else {
+                    // Otherwise start a new page. A block taller than a whole page still goes on a
+                    // fresh page; the safety net (shrinkOverflowingPages) scales that page down.
+                    pages.append(page)
+                    page = LaidOutPage(partTitle: partTitle, gap: gap)
+                    page.add(PageBlock(.continued(title: partTitle), metrics: metrics))
+                }
+            }
+            page.add(block)
+        }
+        pages.append(page)
+        return pages
+    }
+
+    // Section bars, rows of sums, questions and tips, numbered 1, 2, 3… through the part.
+    static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int, skipped: Int) {
+        var blocks: [PageBlock] = []
+        var number = 0
+        var skipped = 0
+
+        for section in part.sections {
+            var sectionBlocks: [PageBlock] = []
+            var sums: [NumberedSum] = []
+            var sumLayout = Arithmetic.Layout.inline
+
+            // Sums next to each other share rows: 2 across inline, 4 across in columns.
+            func flushSums() {
+                guard !sums.isEmpty else { return }
+                let perRow = sumLayout == .inline ? metrics.inlineSumsPerRow : metrics.verticalSumsPerRow
+                for start in stride(from: 0, to: sums.count, by: perRow) {
+                    let row = Array(sums[start..<min(start + perRow, sums.count)])
+                    sectionBlocks.append(PageBlock(.sums(row, layout: sumLayout), metrics: metrics))
+                }
+                sums = []
+            }
+
+            for item in section.items {
+                switch item {
+                case .arithmetic(let sum):
+                    if sum.layout != sumLayout {
+                        flushSums()
+                        sumLayout = sum.layout
+                    }
+                    number += 1
+                    sums.append(NumberedSum(number: number, sum: sum))
+                case .tip(let tip):
+                    flushSums()
+                    sectionBlocks.append(PageBlock(.tip(tip), metrics: metrics))
+                case .numberLine, .tenFrame, .barModel:
+                    skipped += 1      // drawn from M5
+                default:
+                    flushSums()
+                    number += 1
+                    sectionBlocks.append(PageBlock(.question(number: number, item: item), metrics: metrics))
+                }
+            }
+            flushSums()
+
+            // A section with nothing to show gets no heading either.
+            guard !sectionBlocks.isEmpty else { continue }
+            if !section.heading.isEmpty || section.instructions != nil {
+                blocks.append(PageBlock(.sectionBar(heading: section.heading, instructions: section.instructions),
+                                    metrics: metrics))
+            }
+            blocks += sectionBlocks
+        }
+        return (blocks, number, skipped)
+    }
+}
+
+// MARK: - Trimming
+
+nonisolated extension PartContent {
+    // Items that get drawn (visual items wait for M5, tips aren't questions).
+    var drawnItemCount: Int {
+        sections.reduce(0) { $0 + $1.items.filter(\.isNumbered).count }
+    }
+
+    // The same part with one question fewer: the last one in the section with the most
+    // questions, so every section keeps at least one. nil if there's nothing left to drop.
+    func droppingOneItem() -> PartContent? {
+        let counts = sections.map { $0.items.filter(\.isNumbered).count }
+        guard let most = counts.max(), most >= 2,
+              let sectionIndex = counts.lastIndex(of: most),
+              let itemIndex = sections[sectionIndex].items.lastIndex(where: \.isNumbered) else { return nil }
+        var copy = self
+        copy.sections[sectionIndex].items.remove(at: itemIndex)
+        return copy
+    }
+}
+
+nonisolated extension ContentItem {
+    // Questions that are drawn and numbered (visual items join in M5; tips aren't questions).
+    // The same rule numbers the pages (bodyBlocks) and the answer key.
+    var isNumbered: Bool {
+        switch self {
+        case .arithmetic, .short, .choice, .fill, .word, .written: return true
+        case .numberLine, .tenFrame, .barModel, .tip: return false
+        }
+    }
+}

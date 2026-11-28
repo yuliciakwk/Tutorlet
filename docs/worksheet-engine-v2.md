@@ -122,11 +122,13 @@ v1 code is not changed while v2 is built. When v2 matches v1, flip the default, 
 ## Files
 
 New:
-- `Models/PackContent.swift`: `PartContent`, `Section`, `Item` (Codable, `type` decides the case)
+- `Models/PackContent.swift`: `PartContent`, `ContentSection`, `ContentItem` (Codable, `type` decides the case; not `Section`/`Item`, which would hide SwiftUI's `Section`)
+- `Models/PackContentSample.swift`: DEBUG-only sample part and the M1 check (Xcode preview "Engine v2 · M1 check")
 - `Services/MathEngine.swift`: answers for arithmetic, ten-frame, number line, bar model
 - `Services/WorksheetGeneratorV2.swift`: content requests (parallel), compute, paginate, render, PDF
-- `Rendering/Paginator.swift`: block heights and page breaks
+- `Rendering/Paginator.swift`: `BlockMetrics` (every size; passed to `blocks.css` as CSS variables), `PageBlock` heights and page breaks
 - `Rendering/BlockRenderer.swift`: block → HTML
+- `Rendering/EngineV2Debug.swift`: DEBUG-only M2 check, the "Engine v2 sample PDF" button on a student's Worksheets tab (console: planned vs drawn height per page)
 - `Resources/Styles/blocks.css`: shared stylesheet with skin variables
 - `Resources/Data/content-prompt.txt`: the content step's instructions and JSON format
 
@@ -136,16 +138,25 @@ Changed (small):
 
 ## Milestones (one per session; each one builds and is committed)
 
-- [ ] **M1 Content format + math engine.** `PackContent.swift`, `MathEngine.swift`, a sample part in code.
+- [x] **M1 Content format + math engine.** `PackContent.swift`, `MathEngine.swift`, a sample part in code.
   No UI. Check: the sample decodes and every arithmetic answer is right.
-- [ ] **M2 Renderer + plain skin + paginator.** `blocks.css` (plain skin), `BlockRenderer`, `Paginator`.
+- [x] **M2 Renderer + plain skin + paginator.** `blocks.css` (plain skin), `BlockRenderer`, `Paginator`.
   A debug button renders the sample part to a PDF. Check: pages fit, nothing overlaps.
-- [ ] **M3 Content step behind the switch.** `content-prompt.txt`, `WorksheetGeneratorV2`, the toggle.
+- [x] **M3 Content step behind the switch.** `content-prompt.txt`, `WorksheetGeneratorV2`, the toggle.
   Check: a real pack in under 45 s, `⏱` lines in the console.
-- [ ] **M4 Answer key + student/tutor copies.**
-- [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate.
-- [ ] **M6 Skins:** classic, cozy, game; colour levels; age sizing.
-- [ ] **M7 Make v2 the default**, then remove v1.
+  The prompt tells Claude to put every calculation the app can do in an `arithmetic` item (whole numbers
+  only until M6), and only use `short`/`word` for answers the app can't compute.
+- [x] **M4 Answer key + student/tutor copies.** One render: the tutor PDF is the pages plus the key;
+  the student PDF drops the key pages. Saved as `fileData` (student) and `tutorFileData` (tutor).
+- [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate. Until then the paginator
+  skips these items and `content-prompt.txt` doesn't offer them; M5 adds them to the prompt.
+- [ ] **M6 More math the app computes.** New item types, each a `ContentItem` case plus a `MathEngine.solve`:
+  `decimal` (2.5 + 1.3, using `Decimal`), `fraction` (1/2 + 1/4 = 3/4, simplified), `round` (4,682 to the
+  nearest 100), `fractionOf` (1/4 of 12). Optional `check` on word problems (e.g. `"4000 × 100"`): the app
+  computes it and flags a mismatch with Claude's answer. Prompt updated to use them.
+  Check: sample items for each type give the right answers; a word problem with a wrong answer is flagged.
+- [ ] **M7 Skins:** classic, cozy, game; colour levels; age sizing.
+- [ ] **M8 Make v2 the default**, then remove v1.
 
 ## Later (not part of this plan)
 

@@ -79,6 +79,15 @@ struct LessonsTab: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
 
+                    if worksheet.tutorFileData != nil {
+                        Button {
+                            previewURL = worksheet.temporaryURL(tutorCopy: true)
+                        } label: {
+                            Label("Answer key", systemImage: "key").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
+
                     NavigationLink {
                         EditLessonView(lesson: lesson)
                     } label: {

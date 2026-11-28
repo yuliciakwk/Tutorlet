@@ -9,6 +9,8 @@ class Worksheet {
     var student: Student?
     var lesson: Lesson?
     var content: Data?
+    // Engine v2: fileData is the student copy; this is the same pages plus the answer key.
+    @Attribute(.externalStorage) var tutorFileData: Data?
 
     init(title: String, fileData: Data) {
         self.title = title

@@ -44,6 +44,15 @@ struct WorksheetList: View {
                     .card()
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    if worksheet.tutorFileData != nil {
+                        Button {
+                            previewURL = worksheet.temporaryURL(tutorCopy: true)
+                        } label: {
+                            Label("Open tutor copy (answer key)", systemImage: "key")
+                        }
+                    }
+                }
             }
 
             Button {
@@ -59,6 +68,36 @@ struct WorksheetList: View {
                 Text("Preview sample worksheet").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
+
+            #if DEBUG
+            // Engine v2 check (M2): lays out and draws the sample part, then shows the PDF.
+            Button {
+                Task {
+                    do {
+                        previewURL = try await EngineV2Debug.samplePDF()
+                    } catch {
+                        print("❌ v2 sample: \(error.localizedDescription)")
+                    }
+                }
+            } label: {
+                Text("Engine v2 sample PDF").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
+            // Lays out the last v2 pack again with the current code. No Claude calls, so it's free.
+            Button {
+                Task {
+                    do {
+                        previewURL = try await EngineV2Debug.lastPackPDF(for: student)
+                    } catch {
+                        print("❌ v2 last pack: \(error.localizedDescription)")
+                    }
+                }
+            } label: {
+                Text("Re-lay out last v2 pack (free)").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            #endif
         }
         .fileImporter(isPresented: $showingImporter,
                       allowedContentTypes: [.pdf, .image]) { result in

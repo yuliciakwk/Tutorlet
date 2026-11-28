@@ -16,6 +16,10 @@ struct GenerateWorksheetView: View {
     @State private var retry: (() async -> Void)?
     @State private var pack: GeneratedPack?
     @State private var pdf: Data?
+    @State private var packV2: GeneratedPackV2?
+    @State private var tutorPDF: Data?             // engine v2: the pages plus the answer key
+    @State private var showingTutorCopy = false
+    @AppStorage("useEngineV2") private var useEngineV2 = false
 
     let styles = ["Classic", "Cozy", "Game"]
 
@@ -25,7 +29,9 @@ struct GenerateWorksheetView: View {
                 switch stage {
                 case .planning: waiting(status.isEmpty ? "Planning the lesson…" : status, hint: "Usually 10–20 seconds")
                 case .plan: planCard
-                case .writing: waiting(status, hint: "Usually about a minute. Each part is written at the same time.")
+                case .writing: waiting(status, hint: useEngineV2
+                                       ? "Usually 30–40 seconds. Each part is written at the same time."
+                                       : "Usually about a minute. Each part is written at the same time.")
                 case .preview: previewScreen
                 case .failed: failedScreen
                 }
@@ -156,6 +162,15 @@ struct GenerateWorksheetView: View {
                             .buttonStyle(SecondaryButtonStyle())
                         }
 
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("New engine (beta)", isOn: $useEngineV2)
+                                .font(.rounded(.subheadline, .bold))
+                            Text("Faster, with the app checking the math, and a tutor copy with the answer key. Plain pages for now: no cover or pictures yet.")
+                                .font(.rounded(.footnote, .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        .padding(.vertical, 4)
+
                         Button {
                             Task { await writePages(plan) }
                         } label: {
@@ -171,8 +186,15 @@ struct GenerateWorksheetView: View {
 
     var previewScreen: some View {
         VStack(spacing: 12) {
-            if let pdf {
-                PDFPreview(data: pdf)
+            if tutorPDF != nil {
+                Picker("Copy", selection: $showingTutorCopy) {
+                    Text("Student copy").tag(false)
+                    Text("Tutor copy").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            if let shown = showingTutorCopy ? (tutorPDF ?? pdf) : pdf {
+                PDFPreview(data: shown)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 12) {
@@ -242,11 +264,24 @@ struct GenerateWorksheetView: View {
         stage = .writing
         status = "Writing the pages…"
         do {
-            let result = try await WorksheetGenerator.write(plan: plan, student: student, lesson: lesson) { message in
-                status = message
+            if useEngineV2 {
+                let result = try await WorksheetGeneratorV2.write(plan: plan, student: student, lesson: lesson) { message in
+                    status = message
+                }
+                pack = nil
+                packV2 = result.pack
+                pdf = result.pdf
+                tutorPDF = result.tutorPDF
+                showingTutorCopy = false
+            } else {
+                let result = try await WorksheetGenerator.write(plan: plan, student: student, lesson: lesson) { message in
+                    status = message
+                }
+                packV2 = nil
+                tutorPDF = nil
+                pack = result.pack
+                pdf = result.pdf
             }
-            pack = result.pack
-            pdf = result.pdf
             stage = .preview
         } catch {
             fail(error) { await writePages(plan) }
@@ -260,9 +295,14 @@ struct GenerateWorksheetView: View {
     }
 
     func save() {
-        guard let student = lesson.student, let pack, let pdf else { return }
-        let worksheet = Worksheet(title: pack.plan.title, fileData: pdf)
-        worksheet.content = try? JSONEncoder().encode(pack)
+        guard let student = lesson.student, let pdf, let plan = pack?.plan ?? packV2?.plan else { return }
+        let worksheet = Worksheet(title: plan.title, fileData: pdf)
+        if let pack {
+            worksheet.content = try? JSONEncoder().encode(pack)
+        } else if let packV2 {
+            worksheet.content = try? JSONEncoder().encode(packV2)   // tagged "engine": 2
+            worksheet.tutorFileData = tutorPDF
+        }
         student.worksheets.append(worksheet)
         worksheet.lesson = lesson
         dismiss()

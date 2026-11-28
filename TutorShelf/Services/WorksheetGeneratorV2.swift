@@ -1,0 +1,168 @@
+import Foundation
+import PDFKit
+
+// Engine v2: Claude writes each part's content as short JSON (all parts at the same time),
+// then the app computes, lays out, draws and prints it. Turned on by the "New engine (beta)"
+// switch on the plan screen; v1 (WorksheetGenerator) stays the default.
+
+// The finished v2 pack, saved with the worksheet so it can be rebuilt later.
+struct GeneratedPackV2: Codable {
+    var engine = 2
+    var plan: PackPlan
+    var parts: [PartContent]
+}
+
+@MainActor
+enum WorksheetGeneratorV2 {
+
+    static func write(plan: PackPlan, student: Student, lesson: Lesson,
+                      progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
+        let packStarted = ContinuousClock.now
+        let system = try WorksheetGenerator.resource("content-prompt", "txt")
+        let context = try request(student: student, lesson: lesson, plan: plan)
+
+        // 1. Content: one request per part, all at the same time.
+        let total = plan.parts.count
+        var written: [Int: PartContent] = [:]
+        progress("Writing the questions… 0 of \(total) done")
+        try await withThrowingTaskGroup(of: (Int, PartContent).self) { group in
+            for index in plan.parts.indices {
+                group.addTask {
+                    (index, try await content(part: index, plan: plan, system: system, context: context))
+                }
+            }
+            for try await (index, part) in group {
+                written[index] = part
+                progress("Writing the questions… \(written.count) of \(total) done")
+            }
+        }
+        let parts = plan.parts.indices.compactMap { written[$0] }
+        #if DEBUG
+        print("⏱ v2 content: \(Stopwatch.seconds(since: packStarted))")
+        saveLastPack(GeneratedPackV2(plan: plan, parts: parts))   // so the layout can be re-run for free
+        #endif
+
+        // 2–5. Measure, lay out, draw and print. MathEngine already checked every arithmetic
+        // item while decoding; the answers go into the answer key in M4.
+        progress("Laying out the pages…")
+        let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
+                                                       partLabel: plan.partLabel ?? "Part")
+
+        #if DEBUG
+        // Per part: what was asked for and what came back, to see where extra pages come from.
+        for (index, part) in parts.enumerated() {
+            let minutes = plan.parts[index].minutes ?? 10
+            let items = part.sections.reduce(0) { $0 + $1.items.count }
+            let pagesUsed = layout.pages.filter { $0.partTitle == part.title }.count
+            print("v2 part \(index + 1) \"\(part.title)\": \(minutes) min, asked for \(pages(forMinutes: minutes)) "
+                  + "page\(pages(forMinutes: minutes) == 1 ? "" : "s"), got \(items) items → \(pagesUsed) pages")
+        }
+        print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
+        #endif
+        // Save the content as laid out (after any trimming), so the answer key will match the pages.
+        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf, tutorPDF)
+    }
+
+    // Measures the blocks, lays out the pages, draws them and makes both PDFs. Never calls Claude,
+    // so it can be re-run on saved content for free (see EngineV2Debug).
+    // One render: the tutor copy is every page plus the answer key; the student copy is the
+    // same PDF without the key pages, so page numbers match in both.
+    static func render(parts: [PartContent], title: String, partLabel: String = "Part") async throws
+        -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
+        let started = ContinuousClock.now
+        let css = try BlockRenderer.stylesheet()
+        let metrics = try await BlockMeasurer().measure(parts, metrics: .standard, css: css,
+                                                        packTitle: title, partLabel: partLabel)
+        let layout = Paginator.layout(parts: parts, metrics: metrics, packTitle: title, partLabel: partLabel)
+        let html = BlockRenderer.document(for: layout, title: title, css: css, metrics: metrics,
+                                          includeAnswerKey: true)
+        let totalPages = layout.pages.count + layout.keyPages.count
+
+        let renderer = WorksheetRenderer()
+        try await renderer.load(html: html)
+        #if DEBUG
+        let overflowing = try await renderer.overflowingPages()
+        print(overflowing.isEmpty ? "✅ v2: every page fits"
+                                  : "⚠️ v2: pages \(overflowing.map { $0 + 1 }) ran long and were shrunk")
+        if layout.trimmedItems > 0 {
+            print("v2: \(layout.trimmedItems) questions dropped so parts fit their pages")
+        }
+        if layout.skippedItems > 0 {
+            print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
+        }
+        #endif
+        try await renderer.shrinkOverflowingPages(below: totalPages)   // the safety net
+        let tutorPDF = try await renderer.makePDF(pageCount: totalPages)
+        let pdf = firstPages(of: tutorPDF, count: layout.pages.count)
+        #if DEBUG
+        print("⏱ v2 measure, layout and PDF: \(Stopwatch.seconds(since: started))")
+        #endif
+        return (layout, pdf, tutorPDF)
+    }
+
+    // The student copy: the tutor copy without the answer key pages at the end.
+    static func firstPages(of pdf: Data, count: Int) -> Data {
+        guard let document = PDFDocument(data: pdf) else { return pdf }
+        while document.pageCount > count {
+            document.removePage(at: document.pageCount - 1)
+        }
+        return document.dataRepresentation() ?? pdf
+    }
+
+    #if DEBUG
+    // The last pack's content exactly as Claude wrote it, kept for EngineV2Debug.
+    static var lastPackURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("last-v2-pack.json")
+    }
+
+    static func saveLastPack(_ pack: GeneratedPackV2) {
+        try? JSONEncoder().encode(pack).write(to: lastPackURL)
+    }
+    #endif
+
+    // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.
+    static func content(part index: Int, plan: PackPlan, system: String, context: String) async throws -> PartContent {
+        let planned = plan.parts[index]
+        let minutes = planned.minutes ?? 10
+        let prompt = """
+        WRITE PART \(index + 1) OF \(plan.parts.count)
+        Title: \(planned.title)
+        Minutes: \(minutes)
+        Pages: \(pages(forMinutes: minutes))
+        What it covers: \(planned.summary ?? "see the plan")
+
+        \(context)
+        """
+        let label = "v2 part \(index + 1)"
+
+        for attempt in 1...2 {
+            let reply = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 4000, timeout: 90,
+                                                   label: attempt == 1 ? label : "\(label) retry")
+            if var part = try? WorksheetGenerator.decode(PartContent.self, from: reply, step: label),
+               part.sections.contains(where: { !$0.items.isEmpty }) {
+                // The approved plan decides titles and minutes, whatever the reply says.
+                part.title = planned.title
+                part.minutes = planned.minutes ?? part.minutes
+                return part
+            }
+        }
+        throw GeneratorError.unreadableReply("questions for part \(index + 1)")
+    }
+
+    // About one printed page per 12 minutes of a part, so longer lessons get more pages:
+    // 10 min → 1, 25 min → 2, 35 min → 3.
+    static let minutesPerPage = 12.0
+
+    static func pages(forMinutes minutes: Int) -> Int {
+        max(1, Int((Double(minutes) / minutesPerPage).rounded()))
+    }
+
+    // The same student and lesson details v1 sends (with the name already removed),
+    // minus v1's HTML class lists, which v2 doesn't need. Then the whole plan.
+    static func request(student: Student, lesson: Lesson, plan: PackPlan) throws -> String {
+        let full = try WorksheetGenerator.request(student: student, lesson: lesson)
+        let details = full.range(of: "STUDENT (no name is shared)").map { String(full[$0.lowerBound...]) } ?? full
+        return details + "\n\nTHE WHOLE PLAN (write only your part):\n" + WorksheetGenerator.json(plan)
+    }
+}
