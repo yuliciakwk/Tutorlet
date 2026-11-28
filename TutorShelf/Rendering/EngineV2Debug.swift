@@ -13,10 +13,11 @@ enum EngineV2Debug {
             throw ContentError.unusable("the sample part didn't decode")
         }
         // Two parts, the second twice as long, so the check covers page breaks,
-        // "continued" pages and a new part starting on a new page.
+        // "continued" pages, a new part starting on a new page, and a bingo board.
         var bossLevel = part
         bossLevel.title = "Boss Level"
         bossLevel.sections += part.sections
+        bossLevel.bingo = true          // shows a bingo board, with decoys, and its line in the key
         return try await pdf(parts: [part, bossLevel], title: "Engine v2 sample",
                              certificate: "Negative Numbers Champion")
     }
