@@ -246,14 +246,14 @@ nonisolated enum EngineV2Check {
         }
         checks.append(compare("M6: a wrong word-problem answer is flagged", flags, ["ok", "108"]))
         var sums: [String] = []
-        for expression in ["2 + 3 × 4", "-3 + 12 × 2", "45 ÷ 5 - 2", "1.5 × 4"] {
+        for expression in ["2 + 3 × 4", "-3 + 12 × 2", "45 ÷ 5 - 2", "1.5 × 4", "-3 × (4 - 9)", "(2 + 3) × (10 - 4)"] {
             if let value = MathEngine.evaluate(expression) {
                 sums.append(MathEngine.format(value))
             } else {
                 sums.append("nil")
             }
         }
-        checks.append(compare("M6: check sums", sums, ["14", "21", "7", "6"]))
+        checks.append(compare("M6: check sums", sums, ["14", "21", "7", "6", "15", "30"]))
 
         // Saving and reading back keeps every new item the same.
         if let saved = try? JSONEncoder().encode(part),

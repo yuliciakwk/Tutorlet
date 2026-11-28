@@ -263,66 +263,23 @@ nonisolated enum MathEngine {
     // returns what the app got, so the answer key can flag it. nil when it matches, or when
     // there's nothing the app can compare.
     static func checkFailure(_ word: WordProblem) -> String? {
-        guard let check = word.check, let computed = evaluate(check),
-              let given = firstNumber(in: word.answer) else { return nil }
+        checkFailure(answer: word.answer, check: word.check)
+    }
+
+    static func checkFailure(answer: String, check: String?) -> String? {
+        guard let check, let computed = evaluate(check),
+              let given = firstNumber(in: answer) else { return nil }
         let tidy = rounded(computed, places: 4)
         return tidy == rounded(given, places: 4) ? nil : format(tidy)
     }
 
-    // Works out "4000 × 100", "45 ÷ 5 + 2" or "-3 + 12 × 2": numbers and + − × ÷ only, × and ÷ first.
-    // nil for anything else (brackets, words), so an odd check never causes a false alarm.
+    // Works out "-3 × (4 - 9)", "45 ÷ 5 + 2" or "2 + 3 × 4": numbers, brackets and + − × ÷,
+    // with × and ÷ before + and −. nil for anything else (words, units), so an odd check
+    // never causes a false alarm.
     static func evaluate(_ expression: String) -> Decimal? {
-        var numbers: [Decimal] = []
-        var ops: [MathOp] = []
-        var current = ""
-        let posix = Locale(identifier: "en_US_POSIX")
-
-        func pushNumber() -> Bool {
-            guard let value = Decimal(string: current.replacingOccurrences(of: ",", with: ""), locale: posix) else {
-                return false
-            }
-            numbers.append(value)
-            current = ""
-            return true
-        }
-
-        for character in expression {
-            if character.isNumber || character == "." || character == "," {
-                current.append(character)
-            } else if character == " " {
-                continue
-            } else if let op = MathOp(symbol: String(character)) {
-                if current.isEmpty && op == .subtract && numbers.count == ops.count {
-                    current = "-"                 // a minus sign starting a number
-                } else {
-                    guard !current.isEmpty, pushNumber() else { return nil }
-                    ops.append(op)
-                }
-            } else {
-                return nil
-            }
-        }
-        guard !current.isEmpty, pushNumber(), numbers.count == ops.count + 1 else { return nil }
-
-        // × and ÷ first, then + and − from left to right.
-        var terms = [numbers[0]]
-        var termOps: [MathOp] = []
-        for (op, number) in zip(ops, numbers.dropFirst()) {
-            switch op {
-            case .multiply: terms[terms.count - 1] *= number
-            case .divide:
-                guard number != 0 else { return nil }
-                terms[terms.count - 1] /= number
-            case .add, .subtract:
-                terms.append(number)
-                termOps.append(op)
-            }
-        }
-        var total = terms[0]
-        for (op, term) in zip(termOps, terms.dropFirst()) {
-            total = op == .add ? total + term : total - term
-        }
-        return total
+        var parser = ExpressionParser(expression)
+        guard let value = parser.expression(), parser.atEnd else { return nil }
+        return value
     }
 
     // The first number in an answer like "108 seconds" or "$4,700".
@@ -344,5 +301,70 @@ nonisolated enum MathEngine {
             out.append(digit)
         }
         return number < 0 ? "-" + out : out
+    }
+}
+
+// Reads a calculation one piece at a time: expression = terms joined by + or −,
+// term = factors joined by × or ÷, factor = a number, a bracket, or a minus sign in front.
+nonisolated struct ExpressionParser {
+    private let characters: [Character]
+    private var index = 0
+
+    init(_ text: String) {
+        characters = Array(text.filter { $0 != " " })
+    }
+
+    var atEnd: Bool { index == characters.count }
+
+    mutating func expression() -> Decimal? {
+        guard var total = term() else { return nil }
+        while let op = peekOp(), op == .add || op == .subtract {
+            index += 1
+            guard let next = term() else { return nil }
+            total = op == .add ? total + next : total - next
+        }
+        return total
+    }
+
+    private mutating func term() -> Decimal? {
+        guard var total = factor() else { return nil }
+        while let op = peekOp(), op == .multiply || op == .divide {
+            index += 1
+            guard let next = factor() else { return nil }
+            if op == .divide {
+                guard next != 0 else { return nil }
+                total /= next
+            } else {
+                total *= next
+            }
+        }
+        return total
+    }
+
+    private mutating func factor() -> Decimal? {
+        guard index < characters.count else { return nil }
+        let character = characters[index]
+        if character == "-" || character == "−" || character == "–" {          // a minus sign in front
+            index += 1
+            return factor().map { -$0 }
+        }
+        if character == "(" {
+            index += 1
+            guard let inside = expression(), index < characters.count, characters[index] == ")" else { return nil }
+            index += 1
+            return inside
+        }
+        var digits = ""
+        while index < characters.count,
+              characters[index].isNumber || characters[index] == "." || characters[index] == "," {
+            if characters[index] != "," { digits.append(characters[index]) }
+            index += 1
+        }
+        return Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private func peekOp() -> MathOp? {
+        guard index < characters.count else { return nil }
+        return MathOp(symbol: String(characters[index]))
     }
 }

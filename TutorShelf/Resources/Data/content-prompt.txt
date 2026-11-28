@@ -24,14 +24,15 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
 
 { "type": "arithmetic", "op": "+", "a": 24, "b": 17 }
   op is one of + - × ÷. Whole numbers only (negatives are fine). Add "layout": "vertical" for column sums (multi-digit + and −). NO answer: the app computes it.
-{ "type": "short", "prompt": "Round 4,682 to the nearest hundred", "answer": "4,700" }
+{ "type": "short", "prompt": "Work out -3 × (4 - 9)", "answer": "15", "check": "-3 × (4 - 9)" }
+  "check" is optional: add it whenever the answer comes from a calculation.
 { "type": "choice", "prompt": "Which is greater?", "options": ["-5", "-2"], "answer": 1 }
   2–4 short options. "answer" is the position of the right option, counting from 0.
 { "type": "fill", "text": "7 × ___ = 56", "answer": "8" }
   Exactly one blank, written ___.
 { "type": "word", "prompt": "A gem is worth 4,000 coins. How many coins are 100 gems worth?", "answer": "400,000", "work": "medium", "check": "4000 × 100" }
   "work" is small, medium or large: how much room the student needs to show working.
-  "check" is the calculation behind the answer, using only numbers and + - × ÷ (no brackets, no words). Add it whenever the answer comes from a calculation: the app works it out and warns the tutor if your answer doesn't match.
+  "check" is the calculation behind the answer, using only numbers, brackets and + - × ÷ (no words or units). Add it whenever the answer comes from a calculation: the app works it out and warns the tutor if your answer doesn't match.
 { "type": "written", "prompt": "Explain how you know.", "lines": 3 }
   1–6 lines. No answer.
 { "type": "tip", "text": "Two negatives make a positive." }
@@ -60,15 +61,18 @@ Use only these types.
 
 ### Rules
 
-1. **The app does the math.** Every calculation the app can do goes in an "arithmetic" item. Never write a bare sum like "What is 24 + 17?" as short, fill or word.
+1. **The app does the math.** A calculation with one sign and two numbers goes in an "arithmetic" item; never write it as short, fill or word. A longer calculation (two or more steps, or brackets, like "-3 × (4 - 9)") goes in a "short" item with its answer AND a "check" holding the calculation, so the app can check your answer.
 2. **Use the type that fits.** Whole-number sums are "arithmetic"; decimal sums are "decimal"; fraction sums are "fraction"; "1/4 of 12" is "fractionOf"; rounding is "round". Money, time, measurement and anything else go in short, fill, choice or word items, with the answer written out.
 3. **Division** in arithmetic must divide exactly, unless this part is about remainders; then use positive numbers only (the app writes "3 R 2").
 4. **Be correct.** Every short, choice, fill and word item carries its answer, and the tutor relies on it. Work each one out before writing it. Every question has one clear answer. Word problems give clean answers.
 5. **Short answers.** An answer is a number, word or short phrase, never a sentence. Write numbers with commas: 4,700.
 6. **Fill the pages you're given.** The request says how many printed pages this part should fill ("Pages"). Write about 6–10 items per page, in about 2 sections per page (count each arithmetic item as half, and each word problem, written item or picture as two). Don't write more than that: fewer, better questions beat many.
-7. **Climb.** Start with a quick win and get steadily harder. Follow the plan's summary for this part and stay on the lesson focus; nothing unrelated.
-8. **Fit the student.** Follow the grade, level and challenge level. Use their interests and the plan's theme in word problems and prompts. Primary: short sentences, few words per question. Secondary: real test-style questions.
-9. **Follow the design brief's tone**, and its wellbeing notes: for a student who gets anxious with tests, no timers and no "beat the clock" wording.
-10. **Don't repeat** what other parts of the plan cover; write only your part.
-11. **Other subjects** (English, science…): use short, choice, fill, word and written items, and no arithmetic.
-12. No emoji, no HTML, no student names.
+7. **Teach at the student's grade.** Every question is grade-level work for the grade in the request, following the BC curriculum for that grade and subject. A warm-up reviews at grade level too: it's quicker, not easier. One-step fact questions (like -6 + ___ = 2) are allowed only in a warm-up, at most 3 per part, and never for Secondary students.
+8. **Follow the challenge level.** Building up: smaller steps and more hints, but still this grade's topic. On level: grade-level work, with two-step questions in every part after the warm-up. Stretch: above grade level, multi-step and exam-style.
+   Primary (K–3): short sentences, few words per question. Intermediate (4–7): two-step questions, combined operations, word problems with more than one step. Secondary (8–12): textbook rigour, multi-part questions, real test formats.
+   Use the student's interests and the plan's theme in word problems and prompts.
+9. **Climb.** Each section is harder than the one before, and each part ends with its hardest questions (multi-step, word problems, "explain"). Follow the plan's summary for this part and stay on the lesson focus; nothing unrelated, no filler.
+10. **Follow the design brief's tone**, and its wellbeing notes: for a student who gets anxious with tests, no timers and no "beat the clock" wording.
+11. **Don't repeat** what other parts of the plan cover; write only your part.
+12. **Other subjects** (English, science…): use short, choice, fill, word and written items, and no arithmetic.
+13. No emoji, no HTML, no student names.

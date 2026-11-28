@@ -88,6 +88,7 @@ nonisolated struct Arithmetic: Equatable {
 nonisolated struct ShortAnswer: Equatable {
     var prompt: String
     var answer: String
+    var check: String? = nil   // the calculation behind the answer, e.g. "-3 × (4 - 9)": the app checks it
 }
 
 nonisolated struct Choice: Equatable {
@@ -321,7 +322,8 @@ nonisolated extension ContentItem {
         case "short":
             self = .short(ShortAnswer(
                 prompt: try c.decode(String.self, forKey: .prompt),
-                answer: try c.text(.answer)
+                answer: try c.text(.answer),
+                check: c.optionalText(.check)
             ))
 
         case "choice":
@@ -489,6 +491,7 @@ nonisolated extension ContentItem {
             try c.encode("short", forKey: .type)
             try c.encode(x.prompt, forKey: .prompt)
             try c.encode(x.answer, forKey: .answer)
+            try c.encodeIfPresent(x.check, forKey: .check)
         case .choice(let x):
             try c.encode("choice", forKey: .type)
             try c.encode(x.prompt, forKey: .prompt)

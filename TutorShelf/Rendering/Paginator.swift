@@ -22,7 +22,7 @@ nonisolated struct BlockMetrics: Equatable {
     var smallSize = 10.0, smallLine = 14.0
     var titleSize = 20.0, titleLine = 26.0
     var headingSize = 14.0, headingLine = 20.0
-    var sumSize = 15.0
+    var sumSize = 13.0                // one size up from the text, so sums are easy to read but match
 
     // Fixed-size parts
     var nameDateHeight = 24.0
@@ -79,7 +79,7 @@ nonisolated struct BlockMetrics: Equatable {
             m.smallSize = 11; m.smallLine = 15
             m.titleSize = 24; m.titleLine = 30
             m.headingSize = 16; m.headingLine = 22
-            m.sumSize = 18; m.sumRowHeight = 38
+            m.sumSize = 15; m.sumRowHeight = 38
             m.numberWidth = 28; m.gap = 14
             m.nameDateHeight = 28
             m.answerBoxWidth = 130; m.answerBoxHeight = 34
@@ -91,7 +91,7 @@ nonisolated struct BlockMetrics: Equatable {
             m.smallSize = 9.5; m.smallLine = 13
             m.titleSize = 18; m.titleLine = 24
             m.headingSize = 13; m.headingLine = 18
-            m.sumSize = 13; m.sumRowHeight = 28
+            m.sumSize = 12; m.sumRowHeight = 28
             m.gap = 10
             m.answerBoxHeight = 26
             m.fillLine = 22; m.writingLine = 24
@@ -482,8 +482,11 @@ nonisolated enum Paginator {
         for item in part.sections.flatMap(\.items) where item.isNumbered {
             number += 1
             var answer = MathEngine.answer(for: item) ?? noAnswer(for: item)
-            // A word problem whose check calculation disagrees with Claude's answer: flag it.
-            if case .word(let word) = item, let computed = MathEngine.checkFailure(word) {
+            // A word problem or short answer whose check calculation disagrees with Claude's answer: flag it.
+            var computed: String?
+            if case .word(let word) = item { computed = MathEngine.checkFailure(word) }
+            if case .short(let short) = item { computed = MathEngine.checkFailure(answer: short.answer, check: short.check) }
+            if let computed {
                 answer += " ⚠ check: the app got \(computed)"
             }
             answers.append(KeyAnswer(number: number, answer: answer))

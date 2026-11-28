@@ -45,6 +45,10 @@
   --radius: 10px;
 }
 
+/* Tinted boxes (lesson, tip, cozy header) are a pale version of the page's own accent colour,
+   so an orange pack never gets a purple tint. Plain stays white. */
+.skin-classic, .skin-cozy, .skin-game { --tint: color-mix(in srgb, var(--accent) 9%, #FFFFFF); }
+
 /* Section colour slots */
 .t1 { --tone: var(--c1); } .t2 { --tone: var(--c2); } .t3 { --tone: var(--c3); } .t4 { --tone: var(--c4); }
 
@@ -142,6 +146,7 @@ h1, h2, p, b { font-size: inherit; }
 .sums { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
 .sum { display: flex; align-items: center; height: var(--sum-row); white-space: nowrap; }
 .sum .expr { margin-right: 8px; font-size: var(--fs-sum); }
+.sum .n { font-size: var(--fs-sum); }      /* numbers match the sum next to them */
 .sum .abox { width: 64px; }
 
 /* Vertical: 4 across, column sums. 22 + 22 + 2 + 4 + 30 = --vsum (80) */
@@ -229,8 +234,8 @@ h1, h2, p, b { font-size: inherit; }
 /* Game: a full-width band at the top of the page with a level badge */
 .skin-game .hdr:not(.cont) {
   display: flex; align-items: center; gap: 14px;
-  margin: calc(-1 * var(--m-top)) calc(-1 * var(--m-side)) 0;
-  padding: 24px var(--m-side) 14px;
+  margin: 0 calc(-1 * var(--m-side));           /* full width, starting at the normal top margin */
+  padding: 12px var(--m-side);
   background: var(--band); border-bottom: 0; color: #FFFFFF;
 }
 .skin-game .hdr:not(.cont) .meta { color: rgba(255, 255, 255, .85); }
