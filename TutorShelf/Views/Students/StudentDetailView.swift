@@ -42,6 +42,7 @@ struct StudentDetailView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 nextLessonCard
+                DesignBriefCard(student: student)
                 if !laterLessons.isEmpty {
                     upcomingSection
                 }

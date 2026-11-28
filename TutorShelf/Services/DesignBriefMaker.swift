@@ -8,7 +8,8 @@ enum DesignBriefMaker {
     static func make(for student: Student) async throws -> DesignBrief {
         let system = try WorksheetGenerator.resource("brief-prompt", "txt")
         let prompt = WorksheetGenerator.scrub(profile(of: student), name: student.name)
-        let reply = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 800, timeout: 60)
+        let reply = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 800, timeout: 60,
+                                               model: ClaudeClient.fastModel, label: "brief")
         var brief = try WorksheetGenerator.decode(DesignBrief.self, from: reply, step: "design brief").cleaned()
         brief.editedByTutor = false
         return brief

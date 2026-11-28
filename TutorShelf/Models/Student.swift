@@ -86,7 +86,7 @@ extension Student {
     var nextRegularLesson: Date? {
         guard lessonWeekday > 0 else { return nil }
 
-        let time = Calendar.(current).dateComponents([.hour, .minute], from: lessonTime)
+        let time = Calendar.current.dateComponents([.hour, .minute], from: lessonTime)
         var match = DateComponents()
         match.weekday = lessonWeekday
         match.hour = time.hour

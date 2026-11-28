@@ -11,10 +11,22 @@ struct DesignBrief: Codable, Equatable {
     var tone: String            // e.g. "calm and encouraging"
     var rationale: String       // one line: why this fits the student
     var editedByTutor: Bool?    // true once the tutor has changed it by hand
+    var colors: String?         // "calm", "balanced" or "bright"; nil means decide from playfulness
 
     static let skins = ["plain", "classic", "cozy", "game"]
     static let rewards = ["none", "certificate", "bingo", "boss"]
     static let visualOptions = ["mostly text", "balanced", "mostly pictures"]
+    static let colorOptions = ["calm", "balanced", "bright"]
+
+    // The colour level to use: the one set, or one that matches playfulness.
+    var colorLevel: String {
+        if let colors, Self.colorOptions.contains(colors) { return colors }
+        switch playfulness {
+        case ...2: return "calm"
+        case 3: return "balanced"
+        default: return "bright"
+        }
+    }
 
     // The AI's reply can drift outside the allowed values. This pulls every field back in.
     func cleaned() -> DesignBrief {
@@ -23,6 +35,7 @@ struct DesignBrief: Codable, Equatable {
         if !Self.skins.contains(skin) { brief.skin = playfulness <= 2 ? "plain" : "classic" }
         if !Self.rewards.contains(reward) { brief.reward = "none" }
         if !Self.visualOptions.contains(visuals) { brief.visuals = "balanced" }
+        if let colors, !Self.colorOptions.contains(colors) { brief.colors = nil }
         if let theme, theme.trimmingCharacters(in: .whitespaces).isEmpty { brief.theme = nil }
         return brief
     }

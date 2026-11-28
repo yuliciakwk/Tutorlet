@@ -15,8 +15,9 @@ Fields:
 - theme: one short interest-based theme such as "baking" or "soccer", or null for no theme.
 - reward: "none", "certificate", "bingo" or "boss". Use "none" for older or test-prep students.
 - visuals: "mostly text", "balanced" or "mostly pictures".
-- tone: a few words, e.g. "calm and encouraging" or "brisk and exam-focused".
-- rationale: one sentence a tutor would agree with, naming the evidence.
+- colors: "calm" (one colour for the whole pack), "balanced" (two colours) or "bright" (a full palette). Default to calm or balanced; use bright only for young, game-loving students.
+- tone: 2 to 4 words, e.g. "calm and encouraging" or "brisk, exam-focused".
+- rationale: one short sentence, under 20 words, naming the main evidence.
 
 Reply with only this JSON and nothing else:
-{"playfulness": 1, "skin": "plain", "theme": null, "reward": "none", "visuals": "balanced", "tone": "", "rationale": ""}
+{"playfulness": 1, "skin": "plain", "theme": null, "reward": "none", "visuals": "balanced", "colors": "calm", "tone": "", "rationale": ""}

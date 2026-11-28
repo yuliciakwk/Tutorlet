@@ -36,10 +36,17 @@ enum WorksheetHTML {
         <meta name="viewport" content="width=612">
         <style>
         \(fonts)
+        /* Safety sizes: any star or heart icon the style doesn't size gets a sensible one. */
+        .stars svg, .hearts svg { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
+        svg { max-width: 100%; }
         \(css)
         /* Screen-only spacing off, so page N starts exactly at N x 792. */
         html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-text-size-adjust: 100%; }
         .page { margin: 0 !important; box-shadow: none !important; }
+        /* The score strip follows the last question; only the footer sits at the bottom,
+           so leftover space ends the page instead of opening a gap mid-page. */
+        .page .selfcheck { margin-top: 14px; }
+        .page .footer { margin-top: auto; }
         </style>
         </head>
         <body class="theme-\(style)" style="\(palette(pack.plan.palette))">
@@ -144,6 +151,42 @@ final class WorksheetRenderer: NSObject, WKNavigationDelegate {
     }
 
     // Page numbers (starting at 0) whose content goes past the bottom of the page.
+    // For each page: how far down its lowest element reaches, where its content ends
+    // (score strip included, footer and header band not), and where the footer starts.
+    // Only question pages (the ones with a score strip) get filled.
+    struct PageSize {
+        var lowest: Double
+        var content: Double
+        var stripTop: Double      // where the footer starts (the end of the usable space)
+        var hasStrip: Bool
+        var emptySpace: Double { hasStrip ? stripTop - content : 0 }
+    }
+
+    func measurePages() async throws -> [PageSize] {
+        let script = """
+        return [...document.querySelectorAll('section.page')].map(page => {
+          const top = page.getBoundingClientRect().top;
+          let lowest = 0, content = 0;
+          page.querySelectorAll('*').forEach(el => {
+            const box = el.getBoundingClientRect();
+            if (!box.height) return;
+            lowest = Math.max(lowest, box.bottom - top);
+            if (!el.closest('.footer, .band, .cover-band')) content = Math.max(content, box.bottom - top);
+          });
+          const strip = page.querySelector('.selfcheck');
+          const footer = page.querySelector('.footer');
+          const end = footer ? footer.getBoundingClientRect().top - top : 780;
+          return [lowest, content, end, strip ? 1 : 0];
+        });
+        """
+        let result = try await webView.callAsyncJavaScript(script, contentWorld: .page)
+        return ((result as? [Any]) ?? []).compactMap { row in
+            guard let values = row as? [NSNumber], values.count == 4 else { return nil }
+            return PageSize(lowest: values[0].doubleValue, content: values[1].doubleValue,
+                            stripTop: values[2].doubleValue, hasStrip: values[3].intValue == 1)
+        }
+    }
+
     func overflowingPages() async throws -> [Int] {
         let script = """
         return [...document.querySelectorAll('section.page')].map((page, i) => {
