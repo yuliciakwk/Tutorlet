@@ -146,7 +146,8 @@ Changed (small):
   Check: a real pack in under 45 s, `⏱` lines in the console.
   The prompt tells Claude to put every calculation the app can do in an `arithmetic` item (whole numbers
   only until M6), and only use `short`/`word` for answers the app can't compute.
-- [ ] **M4 Answer key + student/tutor copies.**
+- [x] **M4 Answer key + student/tutor copies.** One render: the tutor PDF is the pages plus the key;
+  the student PDF drops the key pages. Saved as `fileData` (student) and `tutorFileData` (tutor).
 - [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate. Until then the paginator
   skips these items and `content-prompt.txt` doesn't offer them; M5 adds them to the prompt.
 - [ ] **M6 More math the app computes.** New item types, each a `ContentItem` case plus a `MathEngine.solve`:
