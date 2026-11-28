@@ -53,6 +53,7 @@ enum WorksheetGeneratorV2 {
         progress("Laying out the pages…")
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
                                                        certificate: plan.certificate,
+                                                       cover: cover(for: plan),
                                                        metrics: metrics(for: student, plan: plan))
 
         #if DEBUG
@@ -74,7 +75,7 @@ enum WorksheetGeneratorV2 {
     // so it can be re-run on saved content for free (see EngineV2Debug).
     // One render: the tutor copy is every page plus the answer key; the student copy is the
     // same PDF without the key pages, so page numbers match in both.
-    static func render(parts: [PartContent], title: String, certificate: String? = nil,
+    static func render(parts: [PartContent], title: String, certificate: String? = nil, cover: CoverInfo? = nil,
                        metrics base: BlockMetrics = .standard) async throws -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
         let started = ContinuousClock.now
         let css = try BlockRenderer.stylesheet()
@@ -83,7 +84,7 @@ enum WorksheetGeneratorV2 {
                                                         packTitle: title, partLabel: partLabel)
         let tutorName = UserDefaults.standard.string(forKey: "tutorName") ?? ""   // signs the certificate
         let layout = Paginator.layout(parts: parts, metrics: metrics, packTitle: title, partLabel: partLabel,
-                                      certificate: certificate, tutorName: tutorName)
+                                      certificate: certificate, tutorName: tutorName, cover: cover)
         let html = BlockRenderer.document(for: layout, title: title, css: css, metrics: metrics,
                                           includeAnswerKey: true)
         let totalPages = layout.pages.count + layout.keyPages.count
@@ -155,6 +156,17 @@ enum WorksheetGeneratorV2 {
             }
         }
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
+    }
+
+    // The title page, from the approved plan.
+    static func cover(for plan: PackPlan) -> CoverInfo {
+        let label = plan.partLabel ?? "Part"
+        let parts = plan.parts.enumerated().map { index, part in
+            CoverInfo.Part(label: "\(label) \(index + 1)", title: part.title, minutes: part.minutes, summary: part.summary)
+        }
+        let building = plan.buildingOn?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CoverInfo(title: plan.title, subtitle: plan.subtitle, parts: parts,
+                         buildingOn: (building?.isEmpty ?? true) ? nil : building)
     }
 
     // The sizes for the student's level and the look from their brief: the skin (plain only

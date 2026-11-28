@@ -83,7 +83,7 @@ nonisolated enum BlockRenderer {
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
-        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .certificate:
+        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .certificate, .cover:
             return nil                // key rows are measured cell by cell (keyCellKey)
         }
     }
@@ -192,6 +192,9 @@ nonisolated enum BlockRenderer {
             <div><span class="sig"></span><small>Date</small></div></div>\
             </div></div>
             """
+
+        case .cover(let cover):
+            return coverHTML(cover)
 
         case .keyHeader(let packTitle):
             return "<div class=\"hdr key\"><div class=\"htext\"><h1>Answer key</h1>"
@@ -353,6 +356,29 @@ nonisolated enum BlockRenderer {
     // A key answer measured alone in a key row, so it gets the column's width.
     static func keyCellKey(_ answer: KeyAnswer) -> String {
         "<div class=\"krow\">\(keyCell(KeyAnswer(number: 0, answer: answer.answer)))</div>"
+    }
+
+    // The title page: the pack's title, Name and Date, today's plan of parts, and (when the plan
+    // has it) "Building on last time" at the bottom. One page, the full content height.
+    static func coverHTML(_ cover: CoverInfo) -> String {
+        let count = cover.parts.count
+        let kicker = "\(count) part\(count == 1 ? "" : "s")" + (cover.totalMinutes > 0 ? " · \(cover.totalMinutes) minutes" : "")
+        let subtitle = cover.subtitle.map { "<p class=\"cv-sub\">\(escape($0))</p>" } ?? ""
+        let rows = cover.parts.enumerated().map { index, part in
+            let minutes = part.minutes.map { "<span class=\"cv-min\">\($0) min</span>" } ?? ""
+            let summary = part.summary.map { "<small>\(escape($0))</small>" } ?? ""
+            return "<div class=\"cv-row\"><span class=\"cv-num\">\(index + 1)</span>"
+                + "<div class=\"cv-part\"><b>\(escape(part.label)) · \(escape(part.title))</b>\(summary)</div>\(minutes)</div>"
+        }.joined()
+        let building = cover.buildingOn.map {
+            "<div class=\"cv-build\"><div class=\"blabel\">Building on last time</div><p>\(escape($0))</p></div>"
+        } ?? ""
+        return "<div class=\"cover\">"
+            + "<div class=\"cv-top\"><div class=\"cv-kicker\">\(kicker)</div><h1>\(escape(cover.title))</h1>\(subtitle)</div>"
+            + "<div class=\"namedate\"><b>Name</b><span class=\"line wide\"></span><b>Date</b><span class=\"line\"></span></div>"
+            + "<div class=\"cv-plan\"><div class=\"blabel\">Today's plan</div>\(rows)</div>"
+            + building
+            + "</div>"
     }
 
     // Five rating icons in the brief's choice: stars, hearts, faces (unhappy to happy) or 1–5.

@@ -34,8 +34,18 @@ enum EngineV2Debug {
         metrics.style = PageStyle.make(skin: skin, planPalette: nil, colorLevel: "bright",
                                        icons: ["plain": "stars", "classic": "circles", "cozy": "stars", "game": "faces"][skin] ?? "stars",
                                        partLabel: skin == "game" ? "Level" : "Part")
+        let label = metrics.style.partLabel
+        let cover = CoverInfo(
+            title: "Negative Numbers",
+            subtitle: "Adding, subtracting and multiplying below zero",
+            parts: [CoverInfo.Part(label: "\(label) 1", title: part.title, minutes: part.minutes,
+                                   summary: "Quick lesson and warm-up with negative numbers."),
+                    CoverInfo.Part(label: "\(label) 2", title: signBingo.title, minutes: signBingo.minutes,
+                                   summary: "Twelve sums, then find your answers on the bingo board.")],
+            buildingOn: "Last time we placed negative numbers on a number line. Today we add, subtract and multiply them."
+        )
         return try await pdf(parts: [part, signBingo], title: "Engine v2 sample (\(skin))",
-                             certificate: "Negative Numbers Champion", metrics: metrics)
+                             certificate: "Negative Numbers Champion", cover: cover, metrics: metrics)
     }
 
     static func lastPackPDF(for student: Student) async throws -> URL {
@@ -43,6 +53,7 @@ enum EngineV2Debug {
             throw ContentError.unusable("no v2 pack yet: make one with the beta switch on first")
         }
         return try await pdf(parts: pack.parts, title: pack.plan.title, certificate: pack.plan.certificate,
+                             cover: WorksheetGeneratorV2.cover(for: pack.plan),
                              metrics: WorksheetGeneratorV2.metrics(for: student, plan: pack.plan))
     }
 
@@ -63,10 +74,11 @@ enum EngineV2Debug {
     // Same steps as a real pack after Claude: measure, lay out, draw, PDF (tutor copy). Then prints how much
     // room each page has left; with measured heights that is what you'll see on the page.
     private static func pdf(parts: [PartContent], title: String, certificate: String? = nil,
-                            metrics: BlockMetrics) async throws -> URL {
+                            cover: CoverInfo? = nil, metrics: BlockMetrics) async throws -> URL {
         let start = ContinuousClock.now
         let (layout, _, tutorPDF) = try await WorksheetGeneratorV2.render(parts: parts, title: title,
-                                                                         certificate: certificate, metrics: metrics)
+                                                                         certificate: certificate, cover: cover,
+                                                                         metrics: metrics)
 
         for (index, page) in (layout.pages + layout.keyPages).enumerated() {
             let hasStrip = page.blocks.contains { if case .scoreStrip = $0.kind { return true } else { return false } }

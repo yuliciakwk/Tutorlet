@@ -167,7 +167,7 @@ nonisolated struct BlockMetrics: Equatable {
         case .bingo(let board):
             // The line above it, then the squares. (Measured too, in case the line wraps.)
             return smallLine + 6 + Double(board.size) * bingoCell + Double(board.size - 1) * 6
-        case .certificate:
+        case .certificate, .cover:
             return contentHeight
         case .keyHeader:
             return height(of: .header(title: "Answer key", minutes: 0, number: 0))
@@ -270,6 +270,22 @@ nonisolated struct BlockMetrics: Equatable {
 
 // MARK: - Blocks and pages
 
+// What the title page shows, from the approved plan.
+nonisolated struct CoverInfo: Equatable {
+    nonisolated struct Part: Equatable {
+        var label: String          // "Part 1", "Level 1"
+        var title: String
+        var minutes: Int?
+        var summary: String?
+    }
+    var title: String
+    var subtitle: String?
+    var parts: [Part]
+    var buildingOn: String?        // "Building on last time", when the plan has it
+
+    var totalMinutes: Int { parts.compactMap(\.minutes).reduce(0, +) }
+}
+
 nonisolated struct KeyAnswer: Equatable {
     var number: Int
     var answer: String
@@ -295,6 +311,7 @@ nonisolated struct PageBlock: Equatable {
         case scoreStrip(questions: Int)
         case bingo(BingoBoard)                         // one line, then the board (3 × 3 or 5 × 5)
         case certificate(title: String, packTitle: String, tutor: String)   // a page of its own
+        case cover(CoverInfo)                                                // the title page, a page of its own
         case keyHeader(packTitle: String)              // first answer-key page
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
         case keyNote(String)                           // a line under a part's answers, like the bingo decoys
@@ -390,7 +407,8 @@ nonisolated enum Paginator {
 
     static func layout(parts: [PartContent], metrics: BlockMetrics = .standard,
                        packTitle: String = "", partLabel: String = "Part",
-                       certificate: String? = nil, tutorName: String = "") -> PackLayout {
+                       certificate: String? = nil, tutorName: String = "",
+                       cover: CoverInfo? = nil) -> PackLayout {
         var pages: [LaidOutPage] = []
         var finalParts: [PartContent] = []
         var trimmed = 0
@@ -435,6 +453,13 @@ nonisolated enum Paginator {
             finalParts.append(content)
         }
         let key = answerKey(for: finalParts, packTitle: packTitle, partLabel: partLabel, metrics: metrics)
+        // The title page comes first in both copies.
+        if let cover {
+            var page = LaidOutPage(partTitle: cover.title, gap: metrics.gap)
+            page.add(PageBlock(.cover(cover), metrics: metrics))
+            pages.insert(page, at: 0)
+        }
+
         // The certificate, when the plan has one, is the last page of both copies.
         if let certificate, !certificate.isEmpty {
             var page = LaidOutPage(partTitle: "Certificate", gap: metrics.gap)
