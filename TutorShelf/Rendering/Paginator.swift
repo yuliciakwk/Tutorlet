@@ -11,7 +11,7 @@ nonisolated struct BlockMetrics: Equatable {
     var pageWidth = 612.0
     var pageHeight = 792.0
     var marginTop = 40.0
-    var marginSide = 36.0             // half an inch: safe for home printers
+    var marginSide = 28.0             // under half an inch, still safe for home printers
     var marginBottom = 24.0
     var footerHeight = 22.0
     var gap = 12.0                    // space between blocks
@@ -340,6 +340,14 @@ nonisolated struct PageBlock: Equatable {
         if case .question(_, .written) = kind { return true } else { return false }
     }
 
+    // Blocks that can move to the next page with the score strip (not the top of a page).
+    var canCarry: Bool {
+        switch kind {
+        case .sectionBar, .sums, .question, .tip, .bingo: return true
+        default: return false
+        }
+    }
+
     func canGrow(metrics: BlockMetrics) -> Bool {
         metrics.growRoom(kind) - stretch >= (isWriting ? metrics.writingLine : 1)
     }
@@ -400,6 +408,12 @@ nonisolated struct LaidOutPage: Equatable {
         usedHeight = height(adding: block.height)
         blocks.append(block)
     }
+
+    mutating func removeLast() -> PageBlock {
+        let block = blocks.removeLast()
+        usedHeight -= block.height + (blocks.isEmpty ? 0 : gap)
+        return block
+    }
 }
 
 nonisolated struct PackLayout: Equatable {
@@ -452,6 +466,14 @@ nonisolated enum Paginator {
                         }
                     }
                 }
+            }
+
+            // Every part that runs over more than one page gets its questions shared out evenly over
+            // those pages, so no page is nearly empty and every page is about as full as the others.
+            // (Squeezed parts are already tight, so they're left as they are.)
+            if partPages.count > 1, partPages.allSatisfy({ $0.scale == 1 }),
+               let even = balance(built.blocks, partTitle: part.title, pages: partPages.count, metrics: metrics) {
+                partPages = even
             }
 
             for index in partPages.indices where partPages[index].scale == 1 {
@@ -578,6 +600,27 @@ nonisolated enum Paginator {
         return nil
     }
 
+    // Shares a part's blocks out evenly over `count` pages: finds the smallest page height that
+    // still fits everything on that many pages, and lays the part out at that height. Then fill()
+    // spreads each page's leftover space, which is now about the same on every page.
+    static func balance(_ blocks: [PageBlock], partTitle: String, pages count: Int,
+                        metrics: BlockMetrics) -> [LaidOutPage]? {
+        var best = paginate(blocks, partTitle: partTitle, metrics: metrics)
+        guard best.count == count else { return nil }     // laid out some other way (squeezed)
+        var low = 0.0, high = metrics.contentHeight
+        for _ in 0..<14 {
+            let room = (low + high) / 2
+            let attempt = paginate(blocks, partTitle: partTitle, metrics: metrics, room: room)
+            if attempt.count <= count {
+                best = attempt
+                high = room
+            } else {
+                low = room
+            }
+        }
+        return best
+    }
+
     // Uses up a page's empty space: first taller work boxes and extra writing lines,
     // shared out evenly, then more space between the questions in the middle of the page.
     // The score strip sits at the bottom of the page whatever is left (see blocks.css).
@@ -595,7 +638,9 @@ nonisolated enum Paginator {
         let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
         let spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
         if spots > 0, spare > 0 {
-            let extra = min(spare / spots, metrics.maxExtraGap)
+            // Up to twice the usual limit, so the page still reaches the bottom; balance() keeps
+            // this rare, since every page of a part gets about the same leftover space.
+            let extra = min(spare / spots, metrics.maxExtraGap * 2)
             page.extraSpace = extra
             page.usedHeight += extra * spots
         }
@@ -627,9 +672,20 @@ nonisolated enum Paginator {
                 } else {
                     // Otherwise start a new page. A block taller than a whole page still goes on a
                     // fresh page; the safety net (shrinkOverflowingPages) scales that page down.
+                    // The score strip never starts a page on its own: the last question (and its
+                    // heading, if that's all that would be left) moves over with it.
+                    var carried: [PageBlock] = []
+                    if case .scoreStrip = block.kind {
+                        while let last = page.blocks.last, page.blocks.count > 1, last.canCarry {
+                            carried.insert(page.removeLast(), at: 0)
+                            if case .sectionBar = page.blocks.last?.kind { continue }
+                            break
+                        }
+                    }
                     pages.append(page)
                     page = LaidOutPage(partTitle: partTitle, gap: gap)
                     page.add(PageBlock(.continued(title: partTitle), metrics: metrics))
+                    for moved in carried { page.add(moved) }
                 }
             }
             page.add(block)

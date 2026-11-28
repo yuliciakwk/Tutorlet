@@ -49,7 +49,7 @@ extension BlockMetrics {
         if needs.roomy {
             gap += 6; sectionSpace += 8
             workSmall *= 1.2; workMedium *= 1.2; workLarge *= 1.2
-            maxExtraGap = 90
+            maxExtraGap = 60
             tightGap = gap - 2
             squeezeScales = []
         }
