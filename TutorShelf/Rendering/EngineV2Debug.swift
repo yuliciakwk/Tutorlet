@@ -18,6 +18,9 @@ enum EngineV2Debug {
         if part.sections.count > 1 {
             part.sections[1].items.append(.areaModel(AreaModel(
                 a: 32, b: 14, prompt: "Fill in the area model for 32 × 14, then add the parts.")))
+            part.sections[1].items.append(.word(WordProblem(
+                prompt: "BOSS: A submarine is at -240 m. It rises 85 m, then dives twice as far as it rose. Where is it now?",
+                answer: "-325 m", work: .medium, check: nil)))
         }
         // Two parts: the sample (it runs onto a second page, so page breaks are covered) and a
         // short practice part with a bingo board, like a real 10-minute part.
@@ -43,6 +46,7 @@ enum EngineV2Debug {
         if skin == "cozy" || skin == "game" {
             metrics.style.mascot = Mascots.svg(skin == "game" ? "hero" : "owl")
         }
+        metrics.style.timed = skin == "game"          // shows "My time ___ min" in the headers
         let label = metrics.style.partLabel
         let cover = CoverInfo(
             title: "Negative Numbers",

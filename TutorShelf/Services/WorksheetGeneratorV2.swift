@@ -199,7 +199,12 @@ enum WorksheetGeneratorV2 {
                                        icons: brief?.iconStyle ?? "stars",
                                        partLabel: plan.partLabel ?? "Part")
         metrics.style.mascot = Mascots.svg(Mascots.name(plan: plan, brief: brief, interests: student.interests,
-                                                        skin: metrics.style.skin))
+                                                        skin: metrics.style.skin, level: student.level))
+        // A student who gets anxious with tests gets no clock and no score out of N, whatever the plan says.
+        let profile = (student.learningStyle + " " + student.notes).lowercased()
+        let anxious = ["anxious", "anxiety", "test stress"].contains { profile.contains($0) }
+        metrics.style.timed = (plan.timed ?? false) && !anxious
+        metrics.style.showScore = !anxious
         return metrics
     }
 

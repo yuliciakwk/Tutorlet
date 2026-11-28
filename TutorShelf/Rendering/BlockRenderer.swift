@@ -125,9 +125,11 @@ nonisolated enum BlockRenderer {
         case .header(let title, let minutes, let number):
             // The badge ("LEVEL 2") only shows in the game skin.
             let badge = "<div class=\"badge\"><small>\(escape(metrics.style.partLabel.uppercased()))</small><b>\(number)</b></div>"
+            // Timed packs: the student writes their time next to the target.
+            let clock = metrics.style.timed ? " · My time <span class=\"tline\"></span> min" : ""
             let mascot = metrics.style.mascot.map { "<div class=\"mascot\">\($0)</div>" } ?? ""
             return "<div class=\"hdr\">\(badge)<div class=\"htext\"><h1>\(escape(title))</h1>"
-                + "<div class=\"meta\">\(minutes) minutes</div></div>\(mascot)</div>"
+                + "<div class=\"meta\">\(minutes) minutes\(clock)</div></div>\(mascot)</div>"
 
         case .continued(let title):
             return "<div class=\"hdr cont\"><div class=\"meta\">\(escape(title)) · continued</div></div>"
@@ -165,7 +167,13 @@ nonisolated enum BlockRenderer {
         case .question(let number, let item):
             var fill = ""
             if case .fill = item { fill = " q-fill" }
-            return "<div class=\"q\(fill)\"><span class=\"n\">\(number).</span><div class=\"qb\">\(questionBody(item, stretch: stretch, metrics: metrics))</div></div>"
+            // The BOSS question (the brief's reward) gets a badge instead of the word "BOSS:".
+            var body = questionBody(item, stretch: stretch, metrics: metrics)
+            if let range = body.range(of: "<p>BOSS:") {
+                body.replaceSubrange(range, with: "<p><b class=\"boss\">BOSS</b>")
+                fill += " q-boss"
+            }
+            return "<div class=\"q\(fill)\"><span class=\"n\">\(number).</span><div class=\"qb\">\(body)</div></div>"
 
         case .tip(let tip):
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
@@ -208,7 +216,7 @@ nonisolated enum BlockRenderer {
         case .scoreStrip(let questions):
             return "<div class=\"score\"><span class=\"label\">How did it go?</span>"
                 + "<span class=\"stars\">\(ratingIcons(metrics.style.icons))</span>"
-                + "<span>Score <span class=\"line\"></span> / \(questions)</span></div>"
+                + (metrics.style.showScore ? "<span>Score <span class=\"line\"></span> / \(questions)</span>" : "") + "</div>"
         }
     }
 

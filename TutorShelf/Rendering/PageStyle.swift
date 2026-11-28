@@ -8,6 +8,8 @@ nonisolated struct PageStyle: Equatable {
     var icons = "stars"                   // score strip: stars, hearts, faces or circles
     var partLabel = "Part"                // the game header badge: "LEVEL 2"
     var mascot: String?                   // the character's SVG (cozy and game only), or nil
+    var timed = false                     // a "My time" line in each part's header
+    var showScore = true                  // "Score __ / N" in the strip (off for anxious students)
 
     static let plain = PageStyle(palette: PageStyle.palette(for: "plain", from: nil, colorLevel: "calm"))
     static let skins = ["plain", "classic", "cozy", "game"]
