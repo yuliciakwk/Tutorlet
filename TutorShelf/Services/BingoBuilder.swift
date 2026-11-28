@@ -25,6 +25,9 @@ nonisolated enum BingoBuilder {
         let candidates = realAnswers(in: part)
         let real = candidates.map(\.answer)
         guard real.count >= fewestAnswers else { return nil }
+        // Math only: at least 3 in 4 answers must be numbers (an English part never gets a board).
+        let numbers = real.filter { number($0) != nil }.count
+        guard numbers * 4 >= real.count * 3 else { return nil }
         let pool = decoys(for: part, avoiding: Set(real))
         let questionCount = Paginator.keyAnswers(for: part).count
 

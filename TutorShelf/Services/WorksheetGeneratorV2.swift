@@ -36,7 +36,13 @@ enum WorksheetGeneratorV2 {
                 progress("Writing the questions… \(written.count) of \(total) done")
             }
         }
-        let parts = plan.parts.indices.compactMap { written[$0] }
+        // Bingo is for math only, whatever the reply asked for.
+        let mathLesson = isMath(student: student, lesson: lesson)
+        let parts = plan.parts.indices.compactMap { written[$0] }.map { part -> PartContent in
+            var part = part
+            if !mathLesson { part.bingo = false }
+            return part
+        }
         #if DEBUG
         print("⏱ v2 content: \(Stopwatch.seconds(since: packStarted))")
         saveLastPack(GeneratedPackV2(plan: plan, parts: parts))   // so the layout can be re-run for free
@@ -148,6 +154,24 @@ enum WorksheetGeneratorV2 {
             }
         }
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
+    }
+
+    // Whether this lesson is math, from its roadmap track (or the student's only track), or else
+    // from the lesson topic. Used to keep bingo to math sheets.
+    static func isMath(student: Student, lesson: Lesson) -> Bool {
+        let track = lesson.roadmapTopic?.track ?? (student.tracks.count == 1 ? student.tracks.first : nil)
+        var words = [track?.name, lesson.roadmapTopic?.title, lesson.topic].compactMap { $0 }
+        if track == nil { words.append(student.subjects) }
+        let text = words.joined(separator: " ").lowercased()
+        // A known non-math subject wins, so "English" with a math-sounding topic stays English.
+        let otherSubjects = ["english", "reading", "writing", "phonics", "spelling", "grammar", "french",
+                             "science", "chemistry", "biology", "physics", "history", "piano", "music"]
+        if let name = track?.name.lowercased(), otherSubjects.contains(where: { name.contains($0) }) {
+            return false
+        }
+        let mathWords = ["math", "algebra", "geometry", "calculus", "arithmetic", "numeracy", "fraction",
+                         "decimal", "integer", "multipl", "divid", "addition", "subtract", "times table"]
+        return mathWords.contains { text.contains($0) }
     }
 
     // About one printed page per 12 minutes of a part, so longer lessons get more pages:
