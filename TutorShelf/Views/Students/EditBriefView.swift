@@ -40,6 +40,13 @@ struct EditBriefView: View {
                         Text(BriefWords.colors(level)).tag(level)
                     }
                 }
+                Picker("Rating icons", selection: Binding(
+                    get: { brief.iconStyle },
+                    set: { brief.icons = $0 })) {
+                    ForEach(DesignBrief.iconOptions, id: \.self) { icons in
+                        Text(BriefWords.firstCapital(icons)).tag(icons)
+                    }
+                }
                 TextField("Theme (leave empty for none)", text: $themeText)
             } header: {
                 Text("Look and feel")

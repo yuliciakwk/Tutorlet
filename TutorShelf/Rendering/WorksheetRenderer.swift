@@ -9,7 +9,7 @@ enum WorksheetHTML {
     static let pageHeight: CGFloat = 792
 
     @MainActor
-    static func build(pack: GeneratedPack, style: String, keyPages: Int = 1) throws -> String {
+    static func build(pack: GeneratedPack, style: String, keyPages: Int = 1, icons: String = "stars") throws -> String {
         let css = try WorksheetGenerator.resource(style, "css")
         let mascotData = Data(try WorksheetGenerator.resource("mascots", "json").utf8)
         let mascots = (try? JSONDecoder().decode([String: String].self, from: mascotData)) ?? [:]
@@ -20,6 +20,14 @@ enum WorksheetHTML {
             .replacing(/\s+style="([^"]*)"/) { match in
                 allowedStyle(String(match.1)) ? String(match.0) : ""
             }
+
+        // Stars unless the brief chose hearts. The cozy style's examples use hearts,
+        // so swap any the AI copied from them.
+        if icons != "hearts" {
+            pages = pages
+                .replacingOccurrences(of: "href=\"#heart\"", with: "href=\"#star\"")
+                .replacingOccurrences(of: "class=\"hearts\"", with: "class=\"stars\"")
+        }
 
         // Swap each mascot placeholder for its drawing.
         for (name, svg) in mascots {
@@ -47,6 +55,7 @@ enum WorksheetHTML {
            so leftover space ends the page instead of opening a gap mid-page. */
         .page .selfcheck { margin-top: 14px; }
         .page .footer { margin-top: auto; }
+        \(icons == "hearts" ? "" : starDecorations)
         </style>
         </head>
         <body class="theme-\(style)" style="\(palette(pack.plan.palette))">
@@ -111,6 +120,13 @@ enum WorksheetHTML {
             .joined(separator: ";")
     }
 
+    // Turns the cozy cover's little pink hearts into sparkles in the accent colour.
+    static let starDecorations = """
+    .heart-deco { font-size: 0 !important; color: var(--accent) !important; }
+    .heart-deco > * { display: none; }
+    .heart-deco::before { content: "✦"; font-size: 13px; }
+    """
+
     // Poppins from the app bundle (the files you added earlier).
     static let fonts = [("Regular", 400), ("Medium", 500), ("SemiBold", 600), ("Bold", 700), ("ExtraBold", 800)]
         .map { "@font-face { font-family: 'Poppins'; font-weight: \($0.1); src: url('Poppins-\($0.0).ttf'); }" }
@@ -171,7 +187,10 @@ final class WorksheetRenderer: NSObject, WKNavigationDelegate {
             const box = el.getBoundingClientRect();
             if (!box.height) return;
             lowest = Math.max(lowest, box.bottom - top);
-            if (!el.closest('.footer, .band, .cover-band')) content = Math.max(content, box.bottom - top);
+            // Count only things you can see: elements with no children, or with a bottom border.
+            // Containers like .body stretch down to the footer, so counting them made every page look full.
+            const visible = el.children.length === 0 || parseFloat(getComputedStyle(el).borderBottomWidth) > 0;
+            if (visible && !el.closest('.footer, .band, .cover-band')) content = Math.max(content, box.bottom - top);
           });
           const strip = page.querySelector('.selfcheck');
           const footer = page.querySelector('.footer');
@@ -185,6 +204,52 @@ final class WorksheetRenderer: NSObject, WKNavigationDelegate {
             return PageSize(lowest: values[0].doubleValue, content: values[1].doubleValue,
                             stripTop: values[2].doubleValue, hasStrip: values[3].intValue == 1)
         }
+    }
+
+    // Uses up empty space at the bottom of question pages without adding anything new:
+    // first makes work and drawing boxes taller, then spreads the rows out a little.
+    // Runs on the loaded page right before printing, so it never needs the AI.
+    func fillGaps() async throws {
+        let script = """
+        const spare = (page, footer) => {
+          const top = page.getBoundingClientRect().top;
+          let content = 0;
+          page.querySelectorAll('*').forEach(el => {
+            if (el.closest('.footer, .band')) return;
+            const box = el.getBoundingClientRect();
+            if (!box.height) return;
+            const visible = el.children.length === 0 || parseFloat(getComputedStyle(el).borderBottomWidth) > 0;
+            if (visible) content = Math.max(content, box.bottom - top);
+          });
+          return (footer.getBoundingClientRect().top - top) - content - 18;   // keep a little air
+        };
+        document.querySelectorAll('section.page').forEach(page => {
+          const footer = page.querySelector('.footer');
+          const special = page.matches('.cover, .certpage')
+            || page.querySelector('.cozy-cover, .cover-band, .cert, .akey');
+          if (!footer || special) return;
+
+          // 1. Taller boxes. A few rounds, because boxes side by side only add their height once.
+          const boxes = [...page.querySelectorAll('.work, .box-tall, .draw .box')];
+          for (let round = 0; round < 3 && boxes.length; round++) {
+            const extra = spare(page, footer);
+            if (extra < 12) break;
+            const each = Math.min(extra / boxes.length, 80);
+            boxes.forEach(box => { box.style.height = (box.getBoundingClientRect().height + each) + 'px'; });
+          }
+
+          // 2. Whatever is left: more space between the rows, up to 16px each.
+          const body = footer.closest('.body') || page.querySelector('.body');
+          const extra = spare(page, footer);
+          if (body && extra >= 12) {
+            const gaps = Math.max(body.children.length - 1, 1);
+            const now = parseFloat(getComputedStyle(body).rowGap) || 0;
+            body.style.rowGap = (now + Math.min(extra / gaps, 16)) + 'px';
+          }
+        });
+        return true;
+        """
+        _ = try await webView.callAsyncJavaScript(script, contentWorld: .page)
     }
 
     func overflowingPages() async throws -> [Int] {

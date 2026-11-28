@@ -80,6 +80,7 @@ enum WorksheetGenerator {
     static func write(plan: PackPlan, student: Student, lesson: Lesson,
                       progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPack, pdf: Data) {
         let style = student.worksheetStyle.lowercased()
+        let icons = student.designBrief?.iconStyle ?? "stars"
         let system = try resource("system-prompt", "txt")
         let context = try request(student: student, lesson: lesson)
             + "\n\nAPPROVED PLAN:\n\(json(plan))"
@@ -138,7 +139,7 @@ enum WorksheetGenerator {
         progress("Checking every page fits…")
         let checkStarted = ContinuousClock.now
         let renderer = WorksheetRenderer()
-        try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style))
+        try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, icons: icons))
         // Round 1 trims pages that run long and fills pages with a big gap; round 2 only trims.
         for round in 1...2 {
             let answerKeyPage = pack.pages.count          // the app's own page, never sent back
@@ -156,7 +157,7 @@ enum WorksheetGenerator {
             let count = tooTall.count + tooShort.count
             progress("Tidying \(count) page\(count == 1 ? "" : "s") so they fit nicely…")
             pack = try await fix(tooTall: tooTall, tooShort: tooShort, in: pack, style: style)
-            try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style))
+            try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, icons: icons))
         }
 
         // If the answer key runs long, spread it over more pages (up to 3).
@@ -164,8 +165,12 @@ enum WorksheetGenerator {
         while keyPages < 3,
               try await renderer.overflowingPages().contains(where: { $0 >= pack.pages.count }) {
             keyPages += 1
-            try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, keyPages: keyPages))
+            try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, keyPages: keyPages, icons: icons))
         }
+
+        // Last step before printing: stretch work boxes and spacing into any room that's still empty.
+        // Done here, after every reload above, because a reload would undo it.
+        try await renderer.fillGaps()
 
         #if DEBUG
         print("⏱ fit check and fixes: \(Stopwatch.seconds(since: checkStarted))")
@@ -327,6 +332,7 @@ enum WorksheetGenerator {
         return """
         Playfulness: \(brief.playfulness)/5    Theme: \(brief.theme ?? "none")    Reward ending: \(brief.reward)
         Visuals: \(brief.visuals)    Colours: \(brief.colorLevel)    Tone: \(brief.tone)
+        Rating icons: \(brief.iconStyle). Use only these in self-checks and on the cover, and name them in the wording ("colour a \(brief.iconStyle.dropLast())"), even if the style guide shows the other kind.
         Why: \(brief.rationale)
         """
     }
