@@ -1,0 +1,113 @@
+
+/* =====================================================================
+   TOOLKIT for Claude-designed pages (design-prompt.txt explains each piece).
+   Claude composes these, and may add its own CSS for one part. Colour slots:
+   put c1–c4 on any element and everything inside uses var(--c).
+   Sizes follow the level (var(--fs) etc.), so young students get bigger text.
+   ===================================================================== */
+
+.dz { --c: var(--accent); }
+.dz .c1 { --c: var(--c1); } .dz .c2 { --c: var(--c2); } .dz .c3 { --c: var(--c3); } .dz .c4 { --c: var(--c4); }
+.dz b, .dz strong { font-weight: 700; }
+.dz i, .dz em { font-style: italic; }
+.dz svg { max-width: 100%; }
+
+/* Section bar: a solid pill with an optional label ("PART A") */
+.k-bar {
+  display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  background: var(--c); color: #FFFFFF; font-size: var(--fs); line-height: var(--lh); font-weight: 600;
+}
+.k-bar b { font-weight: 800; letter-spacing: .02em; }
+.skin-classic .k-bar, .skin-plain .k-bar {
+  border-radius: 0; padding: 0 0 4px; background: none; color: var(--c); border-bottom: 1.5px solid var(--c);
+  font-family: var(--head-font); font-size: var(--fs-head); line-height: var(--lh-head);
+}
+
+/* Cards, tabbed cards, grids, rows */
+.k-card { position: relative; padding: 10px 12px; border: 1.5px solid var(--c); border-radius: var(--radius); background: #FFFFFF; }
+.k-card.soft, .k-soft { background: color-mix(in srgb, var(--c) 10%, #FFFFFF); }
+.k-card.dashed { border-style: dashed; }
+.k-card.plain { border-color: var(--rule); }
+.k-tabbed { margin-top: 8px; padding-top: 14px; }
+.k-tab {
+  position: absolute; top: -8px; left: 12px; padding: 1px 10px; border-radius: 999px;
+  background: var(--c); color: #FFFFFF; font-size: 8px; line-height: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+}
+.k-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: var(--g, 10px); }
+.k-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.k-row.top { align-items: flex-start; }
+.k-row.spread { justify-content: space-between; }
+.k-stack > * + * { margin-top: var(--g, 8px); }
+.k-center { text-align: center; justify-content: center; }
+.k-title { font-weight: 700; }
+.k-big { font-size: calc(var(--fs) * 1.35); line-height: 1.3; font-weight: 600; }
+
+/* Numbers, labels, hints */
+.k-num {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #FFFFFF;
+  font-size: 10px; font-weight: 700; line-height: 1;
+}
+.skin-classic .k-num, .skin-plain .k-num { width: auto; height: auto; background: none; color: var(--c); font-size: var(--fs); }
+.skin-classic .k-num::after, .skin-plain .k-num::after { content: "."; }
+.k-label { font-size: 8.5px; line-height: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c); }
+.k-hint { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }
+.k-marks { font-size: var(--fs-s); font-weight: 700; color: var(--muted); }
+
+/* Answer spaces */
+.k-box {
+  display: inline-block; flex: none; vertical-align: middle; width: var(--w, 64px); height: var(--box-h);
+  border: 1.5px solid var(--c); border-radius: 8px; background: #FFFFFF;
+}
+.k-box.wide { --w: 130px; }
+.k-box.sm { --w: 40px; }
+.k-box.dashed { border-style: dashed; }
+.k-line { display: inline-block; width: var(--w, 90px); height: 1.1em; border-bottom: 1.2px solid var(--ink); vertical-align: -2px; }
+.k-blank { display: inline-block; width: var(--w, 34px); border-bottom: 1.2px solid var(--ink); height: 1em; vertical-align: -1px; margin: 0 2px; }
+.k-lines { height: calc(var(--n, 2) * var(--write-line)); background: repeating-linear-gradient(transparent 0 calc(var(--write-line) - 1px), var(--soft) calc(var(--write-line) - 1px) var(--write-line)); }
+.k-work, .k-draw {
+  position: relative; height: var(--gh, 80px); border: 1.5px dashed color-mix(in srgb, var(--c) 55%, #FFFFFF); border-radius: var(--radius);
+}
+.k-work > small, .k-draw > small { position: absolute; left: 8px; top: 4px; font-size: 8px; color: var(--muted); }
+.k-check { display: inline-flex; align-items: center; gap: 6px; }
+.k-check::before { content: ""; width: 12px; height: 12px; border: 1.5px solid var(--c); border-radius: 3px; }
+.k-circle { display: inline-flex; align-items: center; gap: 6px; }
+.k-circle::before { content: ""; width: 12px; height: 12px; border: 1.5px solid var(--c); border-radius: 50%; }
+
+/* Chips (circle one, sort, word banks) */
+.k-chip {
+  display: inline-flex; align-items: center; padding: 3px 12px; border: 1.5px solid var(--c); border-radius: 999px;
+  background: #FFFFFF; font-size: var(--fs-s); line-height: var(--lh-s); font-weight: 600; white-space: nowrap;
+}
+.k-chip.soft { background: color-mix(in srgb, var(--c) 12%, #FFFFFF); }
+.k-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Trains, arrows, matching */
+.k-train { display: flex; gap: 6px; align-items: center; }
+.k-train > * {
+  flex: 1; height: var(--box-h); display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--c); border-radius: 8px; background: color-mix(in srgb, var(--c) 12%, #FFFFFF); font-weight: 700;
+}
+.k-train > .empty { background: #FFFFFF; }
+.k-arrow { display: inline-flex; flex-direction: column; align-items: center; min-width: 54px; color: var(--muted); font-size: 8px; line-height: 10px; }
+.k-arrow::after { content: "⟶"; font-size: 16px; line-height: 14px; color: var(--muted); }
+.k-match { display: grid; grid-template-columns: 1fr 70px 1fr; row-gap: 8px; align-items: center; }
+.k-match .l, .k-match .r { display: flex; align-items: center; gap: 8px; }
+.k-match .l { justify-content: flex-end; }
+.k-match .l::after, .k-match .r::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+
+/* Text: passages, tables, worked examples */
+.k-passage { font-size: var(--fs); line-height: calc(var(--lh) * 1.05); }
+.k-passage p + p { margin-top: 6px; }
+.k-table { width: 100%; border-collapse: collapse; font-size: var(--fs-s); line-height: var(--lh-s); }
+.k-table th { text-align: left; padding: 5px 8px; background: color-mix(in srgb, var(--c) 14%, #FFFFFF); font-weight: 700; }
+.k-table td { padding: 5px 8px; border-bottom: 1px solid var(--rule); height: var(--box-h); }
+.k-step { display: flex; gap: 8px; }
+.k-step > b:first-child { color: var(--c); white-space: nowrap; }
+.k-ex { color: var(--c); font-weight: 700; }
+
+/* Icons from the page's symbols: <svg class="k-icon"><use href="#star"/></svg> (star, heart, face1–face5) */
+.k-icon { width: 18px; height: 18px; color: var(--c); vertical-align: middle; }
+
+/* Spaces that grow to fill the page: class "grow" plus style="--gh: 80px" (its smallest height) */
+.dz .grow { height: calc(var(--gh, 80px) + var(--grow, 0px)); }

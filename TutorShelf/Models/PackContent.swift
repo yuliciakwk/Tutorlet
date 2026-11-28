@@ -13,9 +13,98 @@ nonisolated struct PartContent: Codable, Equatable {
     var lesson: QuickLesson? = nil
     var sections: [ContentSection]
     var bingo: Bool = false
+    // Claude-designed pages (the "Claude designs the pages" beta): the part's pieces as HTML,
+    // their answers, and any CSS of its own. When there are designed blocks, `sections` is empty.
+    var designed: [DesignedBlock]? = nil
+    var answers: [DesignedAnswer]? = nil
+    var css: String? = nil
 
     nonisolated enum CodingKeys: String, CodingKey {
         case title, minutes, lesson, sections, bingo
+        case designed = "blocks", answers, css
+    }
+
+    var isDesigned: Bool { !(designed ?? []).isEmpty }
+}
+
+// One piece of a designed page that stays whole on one page: a card, a row of cards, a
+// passage, a section bar. `grow` is how many rows of growing spaces (class "grow") it has,
+// stacked top to bottom; `keep` keeps it on the same page as the next piece (a section bar).
+nonisolated struct DesignedBlock: Codable, Equatable {
+    var html: String
+    var grow: Int = 0
+    var keep: Bool = false
+
+    nonisolated enum CodingKeys: String, CodingKey { case html, grow, keep }
+
+    init(html: String, grow: Int = 0, keep: Bool = false) {
+        self.html = html
+        self.grow = grow
+        self.keep = keep
+    }
+
+    // Lenient: a plain string is a block, `grow` may be true/false or a number.
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(), let text = try? single.decode(String.self) {
+            self.init(html: DesignSanitizer.clean(text))
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let html = DesignSanitizer.clean(try c.decode(String.self, forKey: .html))
+        var grow = (try? c.decode(Int.self, forKey: .grow)) ?? 0
+        if let flag = try? c.decode(Bool.self, forKey: .grow) { grow = flag ? 1 : 0 }
+        if grow == 0 && html.contains("grow") && html.range(of: #"class="[^"]*\bgrow\b"#, options: .regularExpression) != nil {
+            grow = 1
+        }
+        self.init(html: html, grow: max(0, min(grow, 4)), keep: (try? c.decode(Bool.self, forKey: .keep)) ?? false)
+    }
+}
+
+nonisolated struct DesignedAnswer: Codable, Equatable {
+    var n: Int
+    var answer: String
+    var check: String? = nil
+
+    nonisolated enum CodingKeys: String, CodingKey { case n, answer, check }
+
+    init(n: Int, answer: String, check: String? = nil) {
+        self.n = n
+        self.answer = answer
+        self.check = check
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        n = try c.decode(Int.self, forKey: .n)
+        answer = (try? c.text(.answer)) ?? ""
+        check = c.optionalText(.check)
+    }
+}
+
+// Keeps Claude's HTML and CSS safe to print: no scripts, outside links or images, event
+// handlers or fixed positioning. Everything else is left exactly as written.
+nonisolated enum DesignSanitizer {
+    static func clean(_ html: String) -> String {
+        var text = html
+        let patterns = [
+            #"(?is)<script\b.*?</script>"#, #"(?is)<(iframe|object|embed|link|meta|base|img|image|video|audio|form|input|button)\b[^>]*>"#,
+            #"(?is)</(iframe|object|embed|video|audio|form|button)>"#, #"(?is)<style\b.*?</style>"#,
+            #"(?i)\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)"#, #"(?i)javascript:"#,
+            #"(?i)(href|xlink:href)\s*=\s*"(?!#)[^"]*""#,
+        ]
+        for pattern in patterns {
+            text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+        }
+        return cleanCSS(text)
+    }
+
+    static func cleanCSS(_ css: String) -> String {
+        var text = css
+        for (pattern, replacement) in [(#"(?i)@import[^;]*;"#, ""), (#"(?i)url\(\s*['"]?\s*(https?:|//|file:)[^)]*\)"#, "none"),
+                                       (#"(?i)position\s*:\s*fixed"#, "position: relative")] {
+            text = text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+        }
+        return text
     }
 }
 
@@ -269,8 +358,11 @@ nonisolated extension PartContent {
         title = try c.decode(String.self, forKey: .title)
         minutes = (try? c.decode(Int.self, forKey: .minutes)) ?? 10
         lesson = try? c.decode(QuickLesson.self, forKey: .lesson)
-        sections = try c.decodeIfPresent([ContentSection].self, forKey: .sections) ?? []
+        sections = (try? c.decodeIfPresent([ContentSection].self, forKey: .sections)) ?? []
         bingo = (try? c.decode(Bool.self, forKey: .bingo)) ?? false
+        designed = try? c.decodeIfPresent([DesignedBlock].self, forKey: .designed)
+        answers = try? c.decodeIfPresent([DesignedAnswer].self, forKey: .answers)
+        css = (try? c.decodeIfPresent(String.self, forKey: .css)).flatMap { $0 }.map(DesignSanitizer.cleanCSS)
     }
 }
 

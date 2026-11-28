@@ -20,6 +20,7 @@ struct GenerateWorksheetView: View {
     @State private var tutorPDF: Data?             // engine v2: the pages plus the answer key
     @State private var showingTutorCopy = false
     @AppStorage("useEngineV2") private var useEngineV2 = false
+    @AppStorage("useDesignedPages") private var useDesignedPages = false
 
     let styles = ["Classic", "Cozy", "Game"]
 
@@ -168,6 +169,14 @@ struct GenerateWorksheetView: View {
                             Text("Faster, with the app checking the math, and a tutor copy with the answer key. Plain pages for now: no cover or pictures yet.")
                                 .font(.rounded(.footnote, .medium))
                                 .foregroundStyle(Theme.secondaryText)
+                            if useEngineV2 {
+                                Toggle("Claude designs the pages (beta)", isOn: $useDesignedPages)
+                                    .font(.rounded(.subheadline, .bold))
+                                    .padding(.top, 6)
+                                Text("Each part is designed for this student, like your best v1 packs. Takes 2–3 minutes.")
+                                    .font(.rounded(.footnote, .medium))
+                                    .foregroundStyle(Theme.secondaryText)
+                            }
                         }
                         .padding(.vertical, 4)
 

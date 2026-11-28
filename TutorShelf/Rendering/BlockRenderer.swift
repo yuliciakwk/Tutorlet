@@ -10,12 +10,15 @@ nonisolated enum BlockRenderer {
         var errorDescription: String? { "blocks.css is missing from the app bundle." }
     }
 
+    // blocks.css (the engine's own pieces) plus toolkit.css (what Claude designs with).
     static func stylesheet() throws -> String {
-        guard let url = Bundle.main.url(forResource: "blocks", withExtension: "css"),
-              let css = try? String(contentsOf: url, encoding: .utf8) else {
-            throw RenderError.missingStylesheet
-        }
-        return css
+        try ["blocks", "toolkit"].map { name in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "css"),
+                  let css = try? String(contentsOf: url, encoding: .utf8) else {
+                throw RenderError.missingStylesheet
+            }
+            return css
+        }.joined(separator: "\n")
     }
 
     // The tutor copy adds the answer key at the end. Question pages are numbered the same in
@@ -70,6 +73,10 @@ nonisolated enum BlockRenderer {
             if case .scoreStrip = block.kind { kind += " blk-score" }      // sits at the bottom of the page
             if case .header = block.kind, metrics.style.banded { kind += " blk-band" }
             var style = "min-height:\(px(block.height))"
+            // A designed piece that grew: each of its growing spaces gets an equal share.
+            if case .designed(let designed) = block.kind, designed.grow > 0, block.stretch > 0 {
+                style += ";--grow:\(px((block.stretch / Double(designed.grow)).rounded(.down)))"
+            }
             if page.extraSpace > 0 && page.spreadsAbove(index) {
                 style += ";margin-top:\(px((page.extraSpace * 10).rounded() / 10))"
             }
@@ -96,6 +103,8 @@ nonisolated enum BlockRenderer {
         switch kind {
         case .header where metrics.style.banded:
             return nil                // a fixed-height band
+        case .designed:
+            return html(for: kind, metrics: metrics)
         case .header, .lesson, .sectionBar, .tip, .keyHeader, .keyNote, .bingo:
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
@@ -209,6 +218,9 @@ nonisolated enum BlockRenderer {
 
         case .keyNote(let note):
             return "<p class=\"knote\">\(escape(note))</p>"
+
+        case .designed(let block):
+            return "<div class=\"dz\">\(block.html)</div>"
 
         case .workSums(let row):
             let cards = row.map { item in

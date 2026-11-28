@@ -188,6 +188,10 @@ nonisolated struct BlockMetrics: Equatable {
             return height
         case .workSums:
             return workSumHeight
+        case .designed(let block):
+            // Only used if measuring failed: a rough guess from the amount of text.
+            let words = block.html.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression).count
+            return Double(max(1, words / 90)) * lineHeight + 24 + Double(block.grow) * 80
         }
     }
 
@@ -265,6 +269,7 @@ nonisolated struct BlockMetrics: Equatable {
     func growRoom(_ kind: PageBlock.Kind) -> Double {
         switch kind {
         case .question(_, .word), .workSums: return maxWorkGrowth
+        case .designed(let block) where block.grow > 0: return maxWorkGrowth * Double(min(block.grow, 2))
         case .question(_, .written): return Double(maxExtraLines) * writingLine
         default: return 0
         }
@@ -346,6 +351,7 @@ nonisolated struct PageBlock: Equatable {
         case keyNote(String)                           // a line under a part's answers, like the bingo decoys
         case scratch(height: Double)                   // "Working space" at the bottom of a page with room to spare
         case workSums([NumberedSum])                   // hard sums (long division…): side by side, each with a work box
+        case designed(DesignedBlock)                   // a piece Claude designed (measured; never split)
     }
 
     var kind: Kind
@@ -363,10 +369,19 @@ nonisolated struct PageBlock: Equatable {
         if case .question(_, .written) = kind { return true } else { return false }
     }
 
+    // Section headings (and designed pieces marked "keep") stay on the same page as what follows.
+    var keepsWithNext: Bool {
+        switch kind {
+        case .sectionBar: return true
+        case .designed(let block): return block.keep
+        default: return false
+        }
+    }
+
     // Blocks that can move to the next page with the score strip (not the top of a page).
     var canCarry: Bool {
         switch kind {
-        case .sectionBar, .sums, .workSums, .question, .tip, .bingo: return true
+        case .sectionBar, .sums, .workSums, .question, .tip, .bingo, .designed: return true
         default: return false
         }
     }
@@ -414,7 +429,7 @@ nonisolated struct LaidOutPage: Equatable {
         let above = blocks[index - 1].kind
         if isTop(block) || isTop(above) { return false }
         if case .scoreStrip = block { return false }
-        if case .sectionBar = above { return false }
+        if blocks[index - 1].keepsWithNext { return false }
         return true
     }
 
@@ -556,6 +571,15 @@ nonisolated enum Paginator {
 
     // Every numbered question's answer, numbered exactly as on the pages (bodyBlocks).
     static func keyAnswers(for part: PartContent) -> [KeyAnswer] {
+        if part.isDesigned {
+            return (part.answers ?? []).sorted { $0.n < $1.n }.map { item in
+                var answer = item.answer.isEmpty ? answersVary : item.answer
+                if let computed = MathEngine.checkFailure(answer: item.answer, check: item.check) {
+                    answer += " ⚠ check: the app got \(computed)"
+                }
+                return KeyAnswer(number: item.n, answer: answer)
+            }
+        }
         var number = 0
         var answers: [KeyAnswer] = []
         for item in part.sections.flatMap(\.items) where item.isNumbered {
@@ -677,7 +701,7 @@ nonisolated enum Paginator {
         // Too few questions to fill the page with normal gaps: rather than huge gaps, the gaps
         // stay comfortable and the rest becomes a "Working space" box at the bottom.
         let hasQuestions = page.blocks.contains {
-            switch $0.kind { case .question, .sums: return true; default: return false }
+            switch $0.kind { case .question, .sums, .workSums, .designed: return true; default: return false }
         }
         if hasQuestions, spare > max(spots, 1) * metrics.comfortableGap {
             let at = page.blocks.lastIndex { if case .scoreStrip = $0.kind { return true } else { return false } }
@@ -717,7 +741,7 @@ nonisolated enum Paginator {
             var block = original
             var needed = block.height
             // Keep a section heading on the same page as its first question.
-            if case .sectionBar = block.kind, index + 1 < blocks.count {
+            if block.keepsWithNext, index + 1 < blocks.count {
                 needed += gap + blocks[index + 1].height
             }
 
@@ -736,7 +760,7 @@ nonisolated enum Paginator {
                     if case .scoreStrip = block.kind {
                         while let last = page.blocks.last, page.blocks.count > 1, last.canCarry {
                             carried.insert(page.removeLast(), at: 0)
-                            if case .sectionBar = page.blocks.last?.kind { continue }
+                            if page.blocks.last?.keepsWithNext == true { continue }
                             break
                         }
                     }
@@ -766,6 +790,11 @@ nonisolated enum Paginator {
 
     // Section bars, rows of sums, questions and tips, numbered 1, 2, 3… through the part.
     static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
+        // Claude-designed parts: its pieces in order; the question count comes from its answers.
+        if part.isDesigned {
+            let questions = (part.answers ?? []).map(\.n).max() ?? (part.answers ?? []).count
+            return ((part.designed ?? []).map { PageBlock(.designed($0), metrics: metrics) }, questions)
+        }
         var blocks: [PageBlock] = []
         var number = 0
         var shownSections = 0          // gives each section heading the next colour slot

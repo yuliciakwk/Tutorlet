@@ -264,6 +264,15 @@ nonisolated enum EngineV2Check {
         }
         checks.append(compare("Place-value parts", split, ["300 + 40 + 5", "300 + 5", "7"]))
 
+        // The designed sample: blocks, answers and checks come through.
+        let designedSample = PartContent.designedSample
+        checks.append(compare("Designed part decodes",
+                              ["\(designedSample?.designed?.count ?? 0) blocks", "\(designedSample?.answers?.count ?? 0) answers",
+                               "\(designedSample.map { Paginator.keyAnswers(for: $0).filter { $0.answer.contains("⚠") }.count } ?? -1) flagged"],
+                              ["8 blocks", "6 answers", "0 flagged"]))
+        let unsafe = DesignSanitizer.clean(##"<div onclick="x()">Hi<script>bad()</script><img src="http://a.b/c.png"><svg><use href="#star"/></svg></div>"##)
+        checks.append(compare("Designed HTML is cleaned", [unsafe], [##"<div>Hi<svg><use href="#star"/></svg></div>"##]))
+
         // A plain sum written as a fill-in becomes a real sum with a box.
         let fillSum = try? JSONDecoder().decode(ContentItem.self, from: Data(#"{ "type": "fill", "text": "24 × 30 = ___", "answer": "720" }"#.utf8))
         var converted = "not a sum"

@@ -60,12 +60,16 @@ enum EngineV2Debug {
             parts: [CoverInfo.Part(label: "\(label) 1", title: part.title, minutes: part.minutes,
                                    summary: "Quick lesson and warm-up with negative numbers."),
                     CoverInfo.Part(label: "\(label) 2", title: signBingo.title, minutes: signBingo.minutes,
-                                   summary: "Twelve sums, then find your answers on the bingo board.")],
+                                   summary: "Twelve sums, then find your answers on the bingo board."),
+                    CoverInfo.Part(label: "\(label) 3", title: "Multiply Dojo", minutes: 12,
+                                   summary: "A designed part, like Claude will make")],
             buildingOn: "Last time we placed negative numbers on a number line. Today we add, subtract and multiply them.",
             gradeLine: "Grade 7 Math", tagline: "Dive below zero!", highlight: "NEW TODAY: multiplying two negatives",
             nameLabel: "Hero name", planHeading: "My mission log", cheer: "Every try makes you stronger. You've got this!"
         )
-        return try await pdf(parts: [part, signBingo], title: "Engine v2 sample (\(skin))",
+        // Part 3 is a hand-written designed part (the "Claude designs the pages" beta).
+        let designedPart = PartContent.designedSample.map { [$0] } ?? []
+        return try await pdf(parts: [part, signBingo] + designedPart, title: "Engine v2 sample (\(skin))",
                              certificate: "Negative Numbers Champion", cover: cover, metrics: metrics)
     }
 

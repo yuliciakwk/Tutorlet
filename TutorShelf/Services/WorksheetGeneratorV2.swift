@@ -18,7 +18,10 @@ enum WorksheetGeneratorV2 {
     static func write(plan: PackPlan, student: Student, lesson: Lesson,
                       progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
         let packStarted = ContinuousClock.now
-        let system = try WorksheetGenerator.resource("content-prompt", "txt")
+        // Beta: Claude designs each part's pages itself (design-prompt.txt), instead of picking
+        // from the fixed question types (content-prompt.txt).
+        let designed = UserDefaults.standard.bool(forKey: "useDesignedPages")
+        let system = try WorksheetGenerator.resource(designed ? "design-prompt" : "content-prompt", "txt")
         let context = try request(student: student, lesson: lesson, plan: plan)
 
         // 1. Content: one request per part, all at the same time.
@@ -28,7 +31,7 @@ enum WorksheetGeneratorV2 {
         try await withThrowingTaskGroup(of: (Int, PartContent).self) { group in
             for index in plan.parts.indices {
                 group.addTask {
-                    (index, try await content(part: index, plan: plan, system: system, context: context))
+                    (index, try await content(part: index, plan: plan, system: system, context: context, designed: designed))
                 }
             }
             for try await (index, part) in group {
@@ -40,7 +43,7 @@ enum WorksheetGeneratorV2 {
         let mathLesson = isMath(student: student, lesson: lesson)
         let parts = plan.parts.indices.compactMap { written[$0] }.map { part -> PartContent in
             var part = part
-            if !mathLesson { part.bingo = false }
+            if !mathLesson || part.isDesigned { part.bingo = false }
             return part
         }
         #if DEBUG
@@ -85,7 +88,8 @@ enum WorksheetGeneratorV2 {
             part.title = partTitle(part.title)
             return part
         }
-        let css = try BlockRenderer.stylesheet()
+        // The toolkit plus any CSS Claude wrote for its designed parts.
+        let css = try BlockRenderer.stylesheet() + "\n" + parts.compactMap(\.css).joined(separator: "\n")
         let partLabel = base.style.partLabel
         let metrics = try await BlockMeasurer().measure(parts, metrics: base, css: css,
                                                         packTitle: title, partLabel: partLabel)
@@ -137,7 +141,8 @@ enum WorksheetGeneratorV2 {
     #endif
 
     // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.
-    static func content(part index: Int, plan: PackPlan, system: String, context: String) async throws -> PartContent {
+    static func content(part index: Int, plan: PackPlan, system: String, context: String,
+                        designed: Bool = false) async throws -> PartContent {
         let planned = plan.parts[index]
         let minutes = planned.minutes ?? 10
         let prompt = """
@@ -152,10 +157,16 @@ enum WorksheetGeneratorV2 {
         let label = "v2 part \(index + 1)"
 
         for attempt in 1...2 {
-            let reply = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 4000, timeout: 90,
+            // Designed pages are HTML, so the replies are longer and take longer.
+            let reply = try await ClaudeClient.ask(system: system, prompt: prompt,
+                                                   maxTokens: designed ? 16000 : 4000, timeout: designed ? 300 : 90,
                                                    label: attempt == 1 ? label : "\(label) retry")
-            if var part = try? WorksheetGenerator.decode(PartContent.self, from: reply, step: label),
-               part.sections.contains(where: { !$0.items.isEmpty }) {
+            let decoded = try? WorksheetGenerator.decode(PartContent.self, from: reply, step: label)
+            #if DEBUG
+            if decoded == nil { print("❌ \(label): couldn't read the reply (\(reply.count) characters), asking again") }
+            #endif
+            if var part = decoded,
+               designed ? part.isDesigned : part.sections.contains(where: { !$0.items.isEmpty }) {
                 // The approved plan decides titles and minutes, whatever the reply says.
                 part.title = planned.title
                 part.minutes = planned.minutes ?? part.minutes
