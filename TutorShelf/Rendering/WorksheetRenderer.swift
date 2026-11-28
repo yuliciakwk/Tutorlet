@@ -54,12 +54,18 @@ enum WorksheetHTML {
            so leftover space ends the page instead of opening a gap mid-page. */
         .page .selfcheck { margin-top: 14px; }
         .page .footer { margin-top: auto; }
-        /* Mascot circles: anything the AI drew (a car, a ball) sits in the middle;
-           the app's own peeking mascots stay at the bottom edge. */
-        .ring { align-items: center; }
+        /* Mascot circles (part headers and the certificate medal): anything the AI drew
+           (a car, a ball) sits in the middle; the app's own peeking mascots stay at the bottom edge. */
+        .ring, .cert .medal:not(.star) { align-items: center; }
         .ring svg { width: 58px; max-height: 58px; margin-bottom: 0; }
-        .ring .mascot-slot.peek { align-self: flex-end; }
+        .cert .medal:not(.star) .mascot-slot, .cert .medal:not(.star) > svg { width: 110px; }
+        .ring .mascot-slot.peek, .cert .medal .mascot-slot.peek { align-self: flex-end; }
         .ring .mascot-slot.peek svg { width: 62px; max-height: none; margin-bottom: -10px; }
+        .cert .medal .mascot-slot.peek { width: 126px; }
+        /* Self-check strip: the icons never shrink; long wording wraps instead of running under them. */
+        .selfcheck { gap: 16px; }
+        .selfcheck > * { min-width: 0; }
+        .selfcheck .stars, .selfcheck .hearts { flex-shrink: 0; }
         \(icons == "hearts" ? "" : starDecorations)
         </style>
         </head>

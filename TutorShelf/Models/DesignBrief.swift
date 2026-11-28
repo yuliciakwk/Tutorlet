@@ -29,9 +29,9 @@ struct DesignBrief: Codable, Equatable {
     // How the worksheet's self-check wording should match the icons.
     var iconWording: String {
         switch iconStyle {
-        case "faces": "a row of faces from unhappy to happy; ask the student to circle the face that fits"
-        case "circles": "the numbers 1 to 5 in circles; ask the student to circle a number"
-        default: "\(iconStyle); ask the student to colour a \(iconStyle.dropLast()) for each one"
+        case "faces": "faces from unhappy to happy. Self-check label under 6 words, e.g. \"Circle how it felt:\""
+        case "circles": "numbers 1 to 5. Self-check label under 6 words, e.g. \"Circle a number:\""
+        default: "\(iconStyle). Self-check label under 6 words, e.g. \"How did I do?\""
         }
     }
 
