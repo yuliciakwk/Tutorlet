@@ -10,6 +10,8 @@ nonisolated struct BingoBoard: Equatable {
     var size: Int                  // 3, 4 or 5 squares across
     var squares: [String]          // row by row; "FREE" in the middle of odd boards
     var decoys: [String]           // the wrong answers on the board, for the answer key
+    var questions: [Int]           // the questions whose answers are on the board
+    var coversEveryQuestion: Bool  // false when some answers didn't fit (too many, or too long)
 }
 
 nonisolated enum BingoBuilder {
@@ -20,9 +22,11 @@ nonisolated enum BingoBuilder {
     // nil when the part has too few short answers for even a 3 × 3 board.
     // The same part always gets the same board, so both copies and any re-layout match.
     static func board(for part: PartContent) -> BingoBoard? {
-        let real = realAnswers(in: part)
+        let candidates = realAnswers(in: part)
+        let real = candidates.map(\.answer)
         guard real.count >= fewestAnswers else { return nil }
         let pool = decoys(for: part, avoiding: Set(real))
+        let questionCount = Paginator.keyAnswers(for: part).count
 
         // The biggest board the answers can fill, about a quarter decoys.
         for size in [5, 4, 3] {
@@ -35,25 +39,57 @@ nonisolated enum BingoBuilder {
             var picked = Array(real.prefix(realCount)) + chosenDecoys
             shuffle(&picked, seed: part.title)
             if size % 2 == 1 { picked.insert(free, at: picked.count / 2) }
-            return BingoBoard(size: size, squares: picked, decoys: chosenDecoys)
+            let questions = candidates.prefix(realCount).flatMap(\.questions).sorted()
+            return BingoBoard(size: size, squares: picked, decoys: chosenDecoys, questions: questions,
+                              coversEveryQuestion: questions.count == questionCount)
         }
         return nil
     }
 
+    // Names the questions when not every answer is on the board, so a student who can't find
+    // an answer knows it isn't meant to be there (rather than thinking it's wrong).
     static func instructions(for board: BingoBoard) -> String {
         let inARow = ["Three", "Four", "Five"][board.size - 3]
         let careful = board.decoys.isEmpty ? "" : " Careful: some squares are wrong answers!"
-        return "Cross out each answer as you find it.\(careful) \(inARow) in a row wins."
+        let find = board.coversEveryQuestion
+            ? "Cross out each answer as you find it."
+            : "Cross out the answers to questions \(ranges(board.questions)) as you find them."
+        return "\(find)\(careful) \(inARow) in a row wins."
+    }
+
+    // [1, 2, 3, 4, 7, 9, 10] → "1–4, 7 and 9–10"
+    static func ranges(_ numbers: [Int]) -> String {
+        var groups: [String] = []
+        var start: Int?
+        var previous: Int?
+        for number in numbers + [Int.max] {
+            if let first = start, let last = previous, number != last + 1 {
+                groups.append(first == last ? "\(first)" : "\(first)–\(last)")
+                start = number
+            } else if start == nil {
+                start = number
+            }
+            previous = number
+        }
+        guard groups.count > 1, let last = groups.popLast() else { return groups.first ?? "" }
+        return groups.joined(separator: ", ") + " and " + last
     }
 
     // MARK: - Answers and decoys
 
-    // Different short answers, in question order.
-    static func realAnswers(in part: PartContent) -> [String] {
-        var seen: Set<String> = []
-        return Paginator.keyAnswers(for: part).map(\.answer).filter { answer in
-            answer.count <= longestAnswer && answer != Paginator.answersVary && seen.insert(answer).inserted
+    // Different short answers in question order, each with the questions that have it
+    // (two questions with the same answer share one square).
+    static func realAnswers(in part: PartContent) -> [(answer: String, questions: [Int])] {
+        var result: [(answer: String, questions: [Int])] = []
+        for key in Paginator.keyAnswers(for: part)
+            where key.answer.count <= longestAnswer && key.answer != Paginator.answersVary {
+            if let index = result.firstIndex(where: { $0.answer == key.answer }) {
+                result[index].questions.append(key.number)
+            } else {
+                result.append((key.answer, [key.number]))
+            }
         }
+        return result
     }
 
     // Tempting wrong answers, worked out from the questions: first the classic mistake for each
