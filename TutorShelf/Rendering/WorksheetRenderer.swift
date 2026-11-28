@@ -24,11 +24,12 @@ enum WorksheetHTML {
         // The AI copies whatever icons its style guide shows, so the app redraws every rating row.
         pages = ratingIcons(in: pages, icons: icons)
 
-        // Swap each mascot placeholder for its drawing.
+        // Swap each mascot placeholder for its drawing. The app's own mascots are drawn tall
+        // to peek up from the bottom of a circle, so they're marked "peek".
         for (name, svg) in mascots {
             pages = pages.replacingOccurrences(
                 of: "<div class=\"mascot-slot\" data-mascot=\"\(name)\"></div>",
-                with: "<div class=\"mascot-slot\">\(svg)</div>")
+                with: "<div class=\"mascot-slot peek\">\(svg)</div>")
         }
 
         return """
@@ -53,6 +54,12 @@ enum WorksheetHTML {
            so leftover space ends the page instead of opening a gap mid-page. */
         .page .selfcheck { margin-top: 14px; }
         .page .footer { margin-top: auto; }
+        /* Mascot circles: anything the AI drew (a car, a ball) sits in the middle;
+           the app's own peeking mascots stay at the bottom edge. */
+        .ring { align-items: center; }
+        .ring svg { width: 58px; max-height: 58px; margin-bottom: 0; }
+        .ring .mascot-slot.peek { align-self: flex-end; }
+        .ring .mascot-slot.peek svg { width: 62px; max-height: none; margin-bottom: -10px; }
         \(icons == "hearts" ? "" : starDecorations)
         </style>
         </head>
