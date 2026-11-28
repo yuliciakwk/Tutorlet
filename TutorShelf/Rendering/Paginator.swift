@@ -181,6 +181,8 @@ nonisolated struct BlockMetrics: Equatable {
             return answers.map(keyCellHeight).max() ?? lineHeight
         case .keyNote(let note):
             return Double(lines(note, width: contentWidth, size: smallSize)) * smallLine
+        case .scratch(let height):
+            return height
         }
     }
 
@@ -323,6 +325,7 @@ nonisolated struct PageBlock: Equatable {
         case keyHeader(packTitle: String)              // first answer-key page
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
         case keyNote(String)                           // a line under a part's answers, like the bingo decoys
+        case scratch(height: Double)                   // "Working space" at the bottom of a page with room to spare
     }
 
     var kind: Kind
@@ -648,11 +651,33 @@ nonisolated enum Paginator {
             }
         }
 
-        let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
-        let spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+        var spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
+        var spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+
+        // Too few questions to fill the page with normal gaps: rather than huge gaps, the gaps
+        // stay comfortable and the rest becomes a "Working space" box at the bottom.
+        let hasQuestions = page.blocks.contains {
+            switch $0.kind { case .question, .sums: return true; default: return false }
+        }
+        if hasQuestions, spare > max(spots, 1) * metrics.maxExtraGap {
+            let at = page.blocks.lastIndex { if case .scoreStrip = $0.kind { return true } else { return false } }
+                ?? page.blocks.endIndex
+            page.blocks.insert(PageBlock(.scratch(height: 0), metrics: metrics), at: at)
+            spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+            let extra = metrics.maxExtraGap / 2
+            let height = spare - page.gap - extra * spots
+            if height >= 60 {
+                page.blocks[at] = PageBlock(.scratch(height: height), metrics: metrics)
+                page.usedHeight += page.gap + height
+                spare -= page.gap + height
+            } else {
+                page.blocks.remove(at: at)
+                spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+            }
+        }
+
         if spots > 0, spare > 0 {
-            // Up to twice the usual limit, so the page still reaches the bottom; balance() keeps
-            // this rare, since every page of a part gets about the same leftover space.
+            // Up to twice the usual limit, so the page still reaches the bottom.
             let extra = min(spare / spots, metrics.maxExtraGap * 2)
             page.extraSpace = extra
             page.usedHeight += extra * spots

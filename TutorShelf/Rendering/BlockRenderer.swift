@@ -83,7 +83,7 @@ nonisolated enum BlockRenderer {
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
-        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .certificate, .cover:
+        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .certificate, .cover, .scratch:
             return nil                // key rows are measured cell by cell (keyCellKey)
         }
     }
@@ -189,6 +189,9 @@ nonisolated enum BlockRenderer {
 
         case .keyNote(let note):
             return "<p class=\"knote\">\(escape(note))</p>"
+
+        case .scratch(let height):
+            return "<div class=\"scratch\" style=\"height:\(px(height.rounded(.down)))\"><span>Working space</span></div>"
 
         case .certificate(let title, let packTitle, let tutor):
             return """

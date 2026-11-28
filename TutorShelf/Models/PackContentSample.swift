@@ -264,6 +264,12 @@ nonisolated enum EngineV2Check {
         }
         checks.append(compare("Place-value parts", split, ["300 + 40 + 5", "300 + 5", "7"]))
 
+        // A plain sum written as a fill-in becomes a real sum with a box.
+        let fillSum = try? JSONDecoder().decode(ContentItem.self, from: Data(#"{ "type": "fill", "text": "24 × 30 = ___", "answer": "720" }"#.utf8))
+        var converted = "not a sum"
+        if case .arithmetic(let sum)? = fillSum { converted = "\(sum.a) \(sum.op.rawValue) \(sum.b)" }
+        checks.append(compare("Fill-in sum becomes a sum", [converted], ["24 × 30"]))
+
         // Layout needs read from the profile.
         let needs = StudentNeeds(learningStyle: "Easily distracted, Likes clear steps", notes: "Has dyslexia; reads slowly")
         let calm = StudentNeeds(learningStyle: "Loves games, Competitive", notes: "")

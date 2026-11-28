@@ -359,6 +359,15 @@ nonisolated extension ContentItem {
             guard text.contains("__") else {
                 throw ContentError.unusable("fill-in has no blank")
             }
+            // "6 × 30 = ___" is really a sum: it gets an answer box, shares a row with other sums,
+            // and the app works out the answer (rule 1 in the prompt; this catches the misses).
+            if let match = text.wholeMatch(of: /\s*(-?[\d,]+)\s*([+\-−–×xX*÷\/])\s*(-?[\d,]+)\s*=\s*_{2,}\s*/),
+               let a = Int(match.1.replacingOccurrences(of: ",", with: "")),
+               let b = Int(match.3.replacingOccurrences(of: ",", with: "")),
+               let op = MathOp(symbol: String(match.2)) {
+                self = .arithmetic(Arithmetic(op: op, a: a, b: b))
+                return
+            }
             self = .fill(FillBlank(text: text, answer: try c.text(.answer)))
 
         case "word":

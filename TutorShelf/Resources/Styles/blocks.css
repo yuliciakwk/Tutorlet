@@ -315,3 +315,7 @@ h1, h2, p, b { font-size: inherit; }
 
 /* Reading support (StudentNeeds): a little more space between letters and words. Sizes come from BlockMetrics. */
 body.reading { letter-spacing: .02em; word-spacing: .12em; }
+
+/* "Working space" at the bottom of a page with room to spare */
+.scratch { border: 1px dashed var(--soft); border-radius: var(--radius); padding: 6px 10px; }
+.scratch span { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }
