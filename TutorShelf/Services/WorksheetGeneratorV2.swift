@@ -72,10 +72,12 @@ enum WorksheetGeneratorV2 {
     // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.
     static func content(part index: Int, plan: PackPlan, system: String, context: String) async throws -> PartContent {
         let planned = plan.parts[index]
+        let minutes = planned.minutes ?? 10
         let prompt = """
         WRITE PART \(index + 1) OF \(plan.parts.count)
         Title: \(planned.title)
-        Minutes: \(planned.minutes ?? 10)
+        Minutes: \(minutes)
+        Pages: \(pages(forMinutes: minutes))
         What it covers: \(planned.summary ?? "see the plan")
 
         \(context)
@@ -94,6 +96,14 @@ enum WorksheetGeneratorV2 {
             }
         }
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
+    }
+
+    // About one printed page per 12 minutes of a part, so longer lessons get more pages:
+    // 10 min → 1, 25 min → 2, 35 min → 3.
+    static let minutesPerPage = 12.0
+
+    static func pages(forMinutes minutes: Int) -> Int {
+        max(1, Int((Double(minutes) / minutesPerPage).rounded()))
     }
 
     // The same student and lesson details v1 sends (with the name already removed),

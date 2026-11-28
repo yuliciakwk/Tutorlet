@@ -43,7 +43,7 @@ Use only these types.
 3. **Division** in arithmetic must divide exactly, unless this part is about remainders; then use positive numbers only (the app writes "3 R 2").
 4. **Be correct.** Every short, choice, fill and word item carries its answer, and the tutor relies on it. Work each one out before writing it. Every question has one clear answer. Word problems give clean answers.
 5. **Short answers.** An answer is a number, word or short phrase, never a sentence. Write numbers with commas: 4,700.
-6. **Fit one printed page.** Each part should fill about one page: usually 6–10 items in 2 sections (count each arithmetic item as half, and each word problem or written item as two). Only a part of 15 minutes or more may run to two pages. Fewer, better questions beat many.
+6. **Fill the pages you're given.** The request says how many printed pages this part should fill ("Pages"). Write about 6–10 items per page, in about 2 sections per page (count each arithmetic item as half, and each word problem or written item as two). Don't write more than that: fewer, better questions beat many.
 7. **Climb.** Start with a quick win and get steadily harder. Follow the plan's summary for this part and stay on the lesson focus; nothing unrelated.
 8. **Fit the student.** Follow the grade, level and challenge level. Use their interests and the plan's theme in word problems and prompts. Primary: short sentences, few words per question. Secondary: real test-style questions.
 9. **Follow the design brief's tone**, and its wellbeing notes: for a student who gets anxious with tests, no timers and no "beat the clock" wording.
