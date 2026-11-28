@@ -61,7 +61,7 @@ enum WorksheetGeneratorV2 {
         for (index, part) in parts.enumerated() {
             let minutes = plan.parts[index].minutes ?? 10
             let items = part.sections.reduce(0) { $0 + $1.items.count }
-            let pagesUsed = layout.pages.filter { $0.partTitle == part.title }.count
+            let pagesUsed = layout.pages.filter { $0.partTitle == Self.partTitle(part.title) }.count
             print("v2 part \(index + 1) \"\(part.title)\": \(minutes) min, asked for \(pages(forMinutes: minutes)) "
                   + "page\(pages(forMinutes: minutes) == 1 ? "" : "s"), got \(items) items → \(pagesUsed) pages")
         }
@@ -75,9 +75,16 @@ enum WorksheetGeneratorV2 {
     // so it can be re-run on saved content for free (see EngineV2Debug).
     // One render: the tutor copy is every page plus the answer key; the student copy is the
     // same PDF without the key pages, so page numbers match in both.
-    static func render(parts: [PartContent], title: String, certificate: String? = nil, cover: CoverInfo? = nil,
+    static func render(parts rawParts: [PartContent], title: String, certificate: String? = nil, cover: CoverInfo? = nil,
                        metrics base: BlockMetrics = .standard) async throws -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
         let started = ContinuousClock.now
+        // The app numbers the parts itself, so a title like "Level 1: Learn the Moves" loses its
+        // own number (also fixes packs saved before this).
+        let parts = rawParts.map { part in
+            var part = part
+            part.title = partTitle(part.title)
+            return part
+        }
         let css = try BlockRenderer.stylesheet()
         let partLabel = base.style.partLabel
         let metrics = try await BlockMeasurer().measure(parts, metrics: base, css: css,
@@ -158,11 +165,22 @@ enum WorksheetGeneratorV2 {
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
     }
 
+    // "Level 1: Learn the Moves" → "Learn the Moves". The app adds "Level 2 ·" itself, so a
+    // number in the plan's title would show twice (and can be off by one).
+    static func partTitle(_ title: String) -> String {
+        let pattern = #"^\s*(level|part|chapter|round|stage|mission|quest|step|section)\s*\d+\s*[:.\-–—·)]\s*"#
+        guard let range = title.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else {
+            return title
+        }
+        let rest = String(title[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? title : rest
+    }
+
     // The title page, from the approved plan.
     static func cover(for plan: PackPlan) -> CoverInfo {
         let label = plan.partLabel ?? "Part"
         let parts = plan.parts.enumerated().map { index, part in
-            CoverInfo.Part(label: "\(label) \(index + 1)", title: part.title, minutes: part.minutes, summary: part.summary)
+            CoverInfo.Part(label: "\(label) \(index + 1)", title: partTitle(part.title), minutes: part.minutes, summary: part.summary)
         }
         let building = plan.buildingOn?.trimmingCharacters(in: .whitespacesAndNewlines)
         return CoverInfo(title: plan.title, subtitle: plan.subtitle, parts: parts,
