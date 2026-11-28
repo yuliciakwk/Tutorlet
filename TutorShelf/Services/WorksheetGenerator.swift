@@ -140,23 +140,18 @@ enum WorksheetGenerator {
         let checkStarted = ContinuousClock.now
         let renderer = WorksheetRenderer()
         try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, icons: icons))
-        // Round 1 trims pages that run long and fills pages with a big gap; round 2 only trims.
-        for round in 1...2 {
-            let answerKeyPage = pack.pages.count          // the app's own page, never sent back
-            let sizes = try await renderer.measurePages()
-            var tooTall: [Int: Double] = [:]
-            var tooShort: [Int: Double] = [:]
-            for (index, size) in sizes.enumerated() where index < answerKeyPage {
-                if size.lowest > 796 {
-                    tooTall[index] = size.lowest
-                } else if round == 1, size.emptySpace > 120 {
-                    tooShort[index] = size.emptySpace
-                }
-            }
-            if tooTall.isEmpty && tooShort.isEmpty { break }
-            let count = tooTall.count + tooShort.count
-            progress("Tidying \(count) page\(count == 1 ? "" : "s") so they fit nicely…")
-            pack = try await fix(tooTall: tooTall, tooShort: tooShort, in: pack, style: style)
+        // Only pages that run well past the bottom (over 850px) go back to Claude, in one round.
+        // Smaller overflows are shrunk on the device below, and empty space is filled by fillGaps(),
+        // so neither needs a round trip.
+        let answerKeyPage = pack.pages.count          // the app's own page, never sent back
+        var tooTall: [Int: Double] = [:]
+        for (index, size) in try await renderer.measurePages().enumerated()
+            where index < answerKeyPage && size.lowest > 850 {
+            tooTall[index] = size.lowest
+        }
+        if !tooTall.isEmpty {
+            progress("Tidying \(tooTall.count) page\(tooTall.count == 1 ? "" : "s") that ran long…")
+            pack = try await fix(tooTall: tooTall, tooShort: [:], in: pack, style: style)
             try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, icons: icons))
         }
 
@@ -168,8 +163,10 @@ enum WorksheetGenerator {
             try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, keyPages: keyPages, icons: icons))
         }
 
-        // Last step before printing: stretch work boxes and spacing into any room that's still empty.
+        // Last step before printing: shrink anything still a little too tall, then stretch work boxes
+        // and spacing into any room that's still empty.
         // Done here, after every reload above, because a reload would undo it.
+        try await renderer.shrinkOverflowingPages(below: answerKeyPage)
         try await renderer.fitDrawings()
         try await renderer.fillGaps()
 
@@ -194,9 +191,9 @@ enum WorksheetGenerator {
 
         var jobs: [(index: Int, instruction: String, label: String)] = []
         for (index, height) in tooTall {
-            let over = Int(height) - 780
+            let over = Int(height) - 760
             jobs.append((index, """
-            This page is \(Int(height))px tall but must end by 780px, so trim about \(over)px. \
+            This page is \(Int(height))px tall but must end by 760px, so trim about \(over)px. \
             Trim only that much, in this order: make work boxes, drawing boxes and writing lines shorter, \
             tighten wording, shrink passages. Keep every question if you can; drop the last question \
             only if nothing else is enough. Keep the same answers.

@@ -252,6 +252,27 @@ final class WorksheetRenderer: NSObject, WKNavigationDelegate {
     // The AI draws on a big canvas with empty space around the picture, so first trim the canvas
     // to the picture's real edges, then give it a fixed size and centre it. The app's own
     // peeking mascots are left alone.
+    // Pages that still run past the bottom get their content scaled down just enough to fit
+    // (never below 85%). Only the content shrinks, not the page, so every page stays 792px tall
+    // and the PDF still cuts each page in the right place.
+    func shrinkOverflowingPages(below limit: Int) async throws {
+        let script = """
+        [...document.querySelectorAll('section.page')].forEach((page, i) => {
+          if (i >= limit) return;
+          const top = page.getBoundingClientRect().top;
+          let lowest = 0;
+          page.querySelectorAll('*').forEach(el => {
+            const box = el.getBoundingClientRect();
+            if (box.height) lowest = Math.max(lowest, box.bottom - top);
+          });
+          if (lowest <= 796) return;
+          const scale = Math.max(0.85, 776 / lowest);
+          [...page.children].forEach(child => { child.style.zoom = scale; });
+        });
+        """
+        _ = try await webView.callAsyncJavaScript(script, arguments: ["limit": limit], contentWorld: .page)
+    }
+
     func fitDrawings() async throws {
         let script = """
         const sizeFor = svg => {
