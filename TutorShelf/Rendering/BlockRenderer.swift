@@ -54,9 +54,17 @@ nonisolated enum BlockRenderer {
                 + html(for: block.kind, stretch: block.stretch, metrics: metrics) + "</div>"
         }.joined()
         return """
-        <section class="page"><div class="content" style="gap:\(px(page.gap))">\(blocks)</div>\
+        <section class="page"><div class="content" style="\(contentStyle(page, metrics: metrics))">\(blocks)</div>\
         <div class="footer"><span>\(escape(page.partTitle))</span><span>Page \(number) of \(total)</span></div></section>
         """
+    }
+
+    // A squeezed page is drawn slightly smaller with CSS zoom. Its content box is made taller by
+    // the same amount, so after shrinking it still reaches the footer.
+    static func contentStyle(_ page: LaidOutPage, metrics: BlockMetrics) -> String {
+        guard page.scale < 1 else { return "gap:\(px(page.gap))" }
+        let scale = (page.scale * 1000).rounded(.down) / 1000
+        return "gap:\(px(page.gap));zoom:\(scale);min-height:\(px((metrics.contentHeight / scale).rounded(.down)))"
     }
 
     // MARK: - Blocks

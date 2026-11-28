@@ -34,7 +34,7 @@ enum EngineV2Debug {
         for (index, page) in layout.pages.enumerated() where index < measured.count {
             // The score strip sits at the bottom of the page, so a page with one is planned to the bottom.
             let hasStrip = page.blocks.contains { if case .scoreStrip = $0.kind { return true } else { return false } }
-            let planned = metrics.marginTop + (hasStrip ? metrics.contentHeight : page.usedHeight)
+            let planned = metrics.marginTop + (hasStrip ? metrics.contentHeight : page.usedHeight * page.scale)
             let real = measured[index].content
             let fits = !overflowing.contains(index)
             print("v2 page \(index + 1): planned to \(Int(planned)), drawn to \(Int(real)), "

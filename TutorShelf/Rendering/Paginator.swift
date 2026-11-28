@@ -43,13 +43,16 @@ nonisolated struct BlockMetrics: Equatable {
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
     var maxExtraLines = 3             // writing gets up to this many extra lines
-    var maxExtraGap = 14.0            // then blocks spread apart by up to this much
+    var maxExtraGap = 28.0            // then blocks spread apart by up to this much
+    var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
+    var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
+    var sparsePage = 0.6              // a last page less full than this gets squeezed or balanced
     var bottomAir = 8.0               // never fill right up to the footer
 
     // Average letter width as a share of the font size. A bit generous on purpose:
     // an estimate that's slightly too tall wastes a little space, one that's too short overflows.
-    var letterWidth = 0.56
-    var boldLetterWidth = 0.6
+    var letterWidth = 0.52
+    var boldLetterWidth = 0.57
 
     static let standard = BlockMetrics()
 
@@ -60,7 +63,7 @@ nonisolated struct BlockMetrics: Equatable {
     // How many lines a piece of text takes at a given width.
     func lines(_ text: String, width: Double, size: Double? = nil, bold: Bool = false) -> Int {
         let perLetter = (size ?? fontSize) * (bold ? boldLetterWidth : letterWidth)
-        let usable = width * 0.92     // lines end early, because words aren't split
+        let usable = width * 0.94     // lines end early, because words aren't split
         return text.split(separator: "\n", omittingEmptySubsequences: false)
             .map { max(1, Int((Double($0.count) * perLetter / usable).rounded(.up))) }
             .reduce(0, +)
@@ -239,6 +242,7 @@ nonisolated struct LaidOutPage: Equatable {
     var gap: Double                // space between blocks; grows to fill the page
     var blocks: [PageBlock] = []
     var usedHeight = 0.0
+    var scale = 1.0                // below 1 when a squeezed page is drawn slightly smaller
 
     // Anything other than a "continued" header
     var hasContent: Bool {
@@ -280,25 +284,91 @@ nonisolated enum Paginator {
             blocks += body.blocks
             blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
 
-            // Each part starts a new page. If its last page would be nearly empty, try again with
-            // every work box and writing area at its smallest, and keep that if it saves a page.
+            // Each part starts a new page. A nearly empty last page (a few leftover questions, or
+            // just the score strip) is squeezed back onto the pages before it, or else balanced.
             var partPages = paginate(blocks, partTitle: part.title, metrics: metrics)
-            if partPages.count > 1, let last = partPages.last,
-               last.usedHeight < metrics.contentHeight * 0.4 {
-                let tight = blocks.map { block -> PageBlock in
-                    var block = block
-                    block.stretch(by: -.greatestFiniteMagnitude, metrics: metrics)
-                    return block
+            if isSparse(partPages, metrics: metrics) {
+                if let squeezed = squeeze(blocks, partTitle: part.title, fewerThan: partPages.count, metrics: metrics) {
+                    partPages = squeezed
+                } else {
+                    balanceLastPages(&partPages, metrics: metrics)
                 }
-                let tighter = paginate(tight, partTitle: part.title, metrics: metrics)
-                if tighter.count < partPages.count { partPages = tighter }
             }
-            for index in partPages.indices {
+            for index in partPages.indices where partPages[index].scale == 1 {
                 fill(&partPages[index], metrics: metrics)
             }
             pages += partPages
         }
         return PackLayout(pages: pages, skippedItems: skipped)
+    }
+
+    static func isSparse(_ pages: [LaidOutPage], metrics: BlockMetrics) -> Bool {
+        guard pages.count > 1, let last = pages.last else { return false }
+        return last.usedHeight < metrics.contentHeight * metrics.sparsePage
+    }
+
+    // Tries to fit a part on fewer pages: smallest work boxes and writing, tighter spacing,
+    // and then, if needed, pages drawn slightly smaller (94%, then 88%). nil if it can't.
+    static func squeeze(_ blocks: [PageBlock], partTitle: String, fewerThan count: Int,
+                        metrics: BlockMetrics) -> [LaidOutPage]? {
+        let tight = blocks.map { original -> PageBlock in
+            var block = original
+            block.stretch(by: -.greatestFiniteMagnitude, metrics: metrics)
+            return block
+        }
+        for scale in [1.0] + metrics.squeezeScales {
+            var pages = paginate(tight, partTitle: partTitle, metrics: metrics,
+                                 room: metrics.contentHeight / scale, gap: metrics.tightGap)
+            guard pages.count < count else { continue }
+            for index in pages.indices {
+                pages[index].scale = min(1, metrics.contentHeight / pages[index].usedHeight)
+            }
+            return pages
+        }
+        return nil
+    }
+
+    // Moves blocks from the end of the second-last page onto the last page until the two are
+    // about equally full, so a part never ends on a page with one lonely question.
+    static func balanceLastPages(_ pages: inout [LaidOutPage], metrics: BlockMetrics) {
+        guard pages.count > 1 else { return }
+        let lastIndex = pages.count - 1
+        var previous = pages[lastIndex - 1].blocks
+        let lastBlocks = pages[lastIndex].blocks           // starts with the "continued" header
+        var moving: [PageBlock] = []
+
+        func height(_ blocks: [PageBlock]) -> Double {
+            blocks.reduce(0) { $0 + $1.height } + Double(max(blocks.count - 1, 0)) * metrics.gap
+        }
+        func movable(_ block: PageBlock) -> Bool {
+            switch block.kind {
+            case .header, .continued, .nameDate, .lesson: return false   // these stay at the top
+            default: return true
+            }
+        }
+
+        while let candidate = previous.last, movable(candidate) {
+            // A section heading right above the block moves with it.
+            var group = [candidate]
+            if previous.count >= 2, case .sectionBar = previous[previous.count - 2].kind {
+                group.insert(previous[previous.count - 2], at: 0)
+            }
+            let staying = Array(previous.dropLast(group.count))
+            let newLast = [lastBlocks[0]] + group + moving + Array(lastBlocks.dropFirst())
+            guard staying.contains(where: movable),
+                  height(newLast) <= metrics.contentHeight,
+                  height(staying) >= height(newLast) else { break }
+            previous = staying
+            moving = group + moving
+        }
+        guard !moving.isEmpty else { return }
+
+        var before = LaidOutPage(partTitle: pages[lastIndex].partTitle, gap: metrics.gap)
+        previous.forEach { before.add($0) }
+        var after = LaidOutPage(partTitle: pages[lastIndex].partTitle, gap: metrics.gap)
+        ([lastBlocks[0]] + moving + Array(lastBlocks.dropFirst())).forEach { after.add($0) }
+        pages[lastIndex - 1] = before
+        pages[lastIndex] = after
     }
 
     // Uses up a page's empty space: first taller work boxes and extra writing lines,
@@ -325,19 +395,23 @@ nonisolated enum Paginator {
     }
 
     // Places blocks top to bottom, starting a new page when the next one won't fit.
-    static func paginate(_ blocks: [PageBlock], partTitle: String, metrics: BlockMetrics) -> [LaidOutPage] {
+    // `room` and `gap` default to the normal page; squeeze() passes a tighter gap and more room.
+    static func paginate(_ blocks: [PageBlock], partTitle: String, metrics: BlockMetrics,
+                         room: Double? = nil, gap: Double? = nil) -> [LaidOutPage] {
+        let room = room ?? metrics.contentHeight
+        let gap = gap ?? metrics.gap
         var pages: [LaidOutPage] = []
-        var page = LaidOutPage(partTitle: partTitle, gap: metrics.gap)
+        var page = LaidOutPage(partTitle: partTitle, gap: gap)
 
         for (index, original) in blocks.enumerated() {
             var block = original
             var needed = block.height
             // Keep a section heading on the same page as its first question.
             if case .sectionBar = block.kind, index + 1 < blocks.count {
-                needed += metrics.gap + blocks[index + 1].height
+                needed += gap + blocks[index + 1].height
             }
 
-            let over = page.height(adding: needed) - metrics.contentHeight
+            let over = page.height(adding: needed) - room
             if over > 0 && page.hasContent {
                 // Slightly too big? A smaller work box or fewer lines may let it stay on this page.
                 var smaller = block
@@ -347,7 +421,7 @@ nonisolated enum Paginator {
                     // Otherwise start a new page. A block taller than a whole page still goes on a
                     // fresh page; the safety net (shrinkOverflowingPages) scales that page down.
                     pages.append(page)
-                    page = LaidOutPage(partTitle: partTitle, gap: metrics.gap)
+                    page = LaidOutPage(partTitle: partTitle, gap: gap)
                     page.add(PageBlock(.continued(title: partTitle), metrics: metrics))
                 }
             }
