@@ -79,7 +79,7 @@ nonisolated enum MathEngine {
 
     static func solve(_ line: NumberLine) -> String? {
         if let landing = landing(of: line) { return format(landing) }
-        if !line.marks.isEmpty { return line.marks.map(format).joined(separator: ", ") }
+        if !line.marks.isEmpty { return line.marks.map { format($0) }.joined(separator: ", ") }
         return nil
     }
 
@@ -93,7 +93,7 @@ nonisolated enum MathEngine {
     static func solve(_ bar: BarModel) -> String? {
         switch bar.unknown {
         case .total:
-            return total(of: bar).map(format)
+            return total(of: bar).map { format($0) }
         case .part(let index):
             return bar.parts.indices.contains(index) ? format(bar.parts[index]) : nil
         }

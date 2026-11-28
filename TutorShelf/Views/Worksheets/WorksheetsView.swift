@@ -94,10 +94,16 @@ struct WorksheetList: View {
             Button {
                 let checks = EngineV2Check.run()
                 for check in checks {
-                    print("\(check.passed ? "✅" : "❌") \(check.name)\(check.detail.isEmpty ? "" : " — \(check.detail)")")
+                    let mark = check.passed ? "✅" : "❌"
+                    let detail = check.detail.isEmpty ? "" : " — " + check.detail
+                    print(mark + " " + check.name + detail)
                 }
                 let failed = checks.filter { !$0.passed }.count
-                print(failed == 0 ? "✅ All \(checks.count) engine checks pass" : "❌ \(failed) of \(checks.count) engine checks failed")
+                if failed == 0 {
+                    print("✅ All \(checks.count) engine checks pass")
+                } else {
+                    print("❌ \(failed) of \(checks.count) engine checks failed")
+                }
             } label: {
                 Text("Run engine v2 checks").frame(maxWidth: .infinity)
             }

@@ -120,11 +120,13 @@ nonisolated enum EngineV2Check {
             let question = MathEngine.expression(sum)
             let got = MathEngine.solve(sum) ?? "no answer"
             let want = expectedArithmetic[question]
-            checks.append(EngineCheck(
-                name: "\(question) = \(got)",
-                passed: got == want,
-                detail: got == want ? "" : want.map { "expected \($0)" } ?? "not in the expected list"
-            ))
+            var detail = ""
+            if let want, got != want {
+                detail = "expected " + want
+            } else if want == nil {
+                detail = "not in the expected list"
+            }
+            checks.append(EngineCheck(name: question + " = " + got, passed: got == want, detail: detail))
         }
 
         // 4. Answers for the other items (given by Claude or worked out by the app)
@@ -142,7 +144,7 @@ nonisolated enum EngineV2Check {
             if case .written(let x) = item { return x.lines }
             return nil
         }
-        checks.append(compare("Writing lines capped at 6", lines.map(String.init), ["6"]))
+        checks.append(compare("Writing lines capped at 6", lines.map { String($0) }, ["6"]))
 
         // 5. Saving and reading back gives the same content
         do {
@@ -154,7 +156,8 @@ nonisolated enum EngineV2Check {
         }
 
         // 6. Number formatting and overflow
-        let formatted = [0, 999, 1000, -1_234_567].map(MathEngine.format)
+        let wholeNumbers: [Int] = [0, 999, 1000, -1_234_567]
+        let formatted = wholeNumbers.map { MathEngine.format($0) }
         checks.append(compare("Number formatting", formatted, ["0", "999", "1,000", "-1,234,567"]))
         let tooBig = MathEngine.solve(Arithmetic(op: .add, a: Int.max, b: 1))
         checks.append(EngineCheck(name: "Too-big numbers give no answer instead of crashing",
@@ -222,11 +225,13 @@ nonisolated enum EngineV2Check {
                                   detail: "kept \(items.count) of 23, expected 22"))
 
         // Worked out by hand, in order.
-        let bar = "\u{0305}"      // the repeat bar over a digit
-        let expected = ["3.8", "2.45", "0.3", "3",
-                        "0.3\(bar) (about 0.33)", "0.33",
-                        "0.1\(bar)4\(bar)2\(bar)8\(bar)5\(bar)7\(bar) (about 0.14)", "0.7",
-                        "0.16\(bar) (about 0.17)",
+        let oneThird = barred("0.", "3") + " (about 0.33)"
+        let oneSeventh = barred("0.", "142857") + " (about 0.14)"
+        let oneSixth = barred("0.1", "6") + " (about 0.17)"
+        let expected: [String] = ["3.8", "2.45", "0.3", "3",
+                        oneThird, "0.33",
+                        oneSeventh, "0.7",
+                        oneSixth,
                         "3/4", "1/2", "1/2", "2", "1 1/2",
                         "3", "6 2/3",
                         "4,700", "3.14", "3", "1,000",
@@ -240,8 +245,15 @@ nonisolated enum EngineV2Check {
             return nil
         }
         checks.append(compare("M6: a wrong word-problem answer is flagged", flags, ["ok", "108"]))
-        checks.append(compare("M6: check sums", ["2 + 3 × 4", "-3 + 12 × 2", "45 ÷ 5 - 2", "1.5 × 4"]
-            .map { expression in MathEngine.evaluate(expression).map { MathEngine.format($0) } ?? "nil" }, ["14", "21", "7", "6"]))
+        var sums: [String] = []
+        for expression in ["2 + 3 × 4", "-3 + 12 × 2", "45 ÷ 5 - 2", "1.5 × 4"] {
+            if let value = MathEngine.evaluate(expression) {
+                sums.append(MathEngine.format(value))
+            } else {
+                sums.append("nil")
+            }
+        }
+        checks.append(compare("M6: check sums", sums, ["14", "21", "7", "6"]))
 
         // Saving and reading back keeps every new item the same.
         if let saved = try? JSONEncoder().encode(part),
@@ -253,33 +265,57 @@ nonisolated enum EngineV2Check {
         return checks
     }
 
+    // "0.", "3" → "0.3̅": the repeat bar after each repeating digit, as MathEngine writes it.
+    private static func barred(_ start: String, _ repeating: String) -> String {
+        var text = start
+        for digit in repeating {
+            text.append(digit)
+            text.append("\u{0305}")
+        }
+        return text
+    }
+
     private static func compare(_ name: String, _ got: [String], _ want: [String]) -> EngineCheck {
-        EngineCheck(name: name, passed: got == want,
-                    detail: got == want ? got.joined(separator: " · ") : "got \(got), expected \(want)")
+        let detail = got == want
+            ? got.joined(separator: " · ")
+            : "got " + got.joined(separator: ", ") + "; expected " + want.joined(separator: ", ")
+        return EngineCheck(name: name, passed: got == want, detail: detail)
+    }
+}
+
+// The checks as a list, for the preview below.
+struct EngineCheckList: View {
+    let checks: [EngineCheck] = EngineV2Check.run()
+
+    var title: String {
+        let failed = checks.filter { !$0.passed }.count
+        return failed == 0 ? "All \(checks.count) checks pass" : "\(failed) failed"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(checks) { check in
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(check.name)
+                        if !check.detail.isEmpty {
+                            Text(check.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: check.passed ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                        .foregroundStyle(check.passed ? Color.green : Color.red)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
     }
 }
 
 #Preview("Engine v2 · M1 and M6 checks") {
-    let checks = EngineV2Check.run()
-    let failed = checks.filter { !$0.passed }.count
-    NavigationStack {
-        List(checks) { check in
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(check.name)
-                    if !check.detail.isEmpty {
-                        Text(check.detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } icon: {
-                Image(systemName: check.passed ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                    .foregroundStyle(check.passed ? .green : .red)
-            }
-        }
-        .navigationTitle(failed == 0 ? "All \(checks.count) checks pass" : "\(failed) failed")
-        .navigationBarTitleDisplayMode(.inline)
-    }
+    EngineCheckList()
 }
 #endif
