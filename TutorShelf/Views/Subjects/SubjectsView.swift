@@ -1,33 +1,43 @@
 import SwiftUI
 import SwiftData
 
+// The full-screen version, kept for anywhere that pushes it on its own.
 struct SubjectsView: View {
     let student: Student
-    @State private var showingAddTrack = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if student.tracks.isEmpty {
-                    Text("Add a subject to build its roadmap.")
-                        .font(.rounded(.subheadline, .medium))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                ForEach(student.tracks) { track in
-                    TrackCard(track: track)
-                }
-                Button {
-                    showingAddTrack = true
-                } label: {
-                    Text("Add subject").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-            .padding(20)
+            RoadmapList(student: student)
+                .padding(20)
         }
         .background(Theme.background)
         .foregroundStyle(Theme.ink)
         .navigationTitle("Roadmap")
+    }
+}
+
+// The roadmap cards with no scroll view or title, so the student page can show them in a tab.
+struct RoadmapList: View {
+    let student: Student
+    @State private var showingAddTrack = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if student.tracks.isEmpty {
+                Text("Add a subject to build its roadmap.")
+                    .font(.rounded(.subheadline, .medium))
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            ForEach(student.tracks) { track in
+                TrackCard(track: track)
+            }
+            Button {
+                showingAddTrack = true
+            } label: {
+                Text("Add subject").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+        }
         .sheet(isPresented: $showingAddTrack) {
             AddTrackView(student: student)
         }
