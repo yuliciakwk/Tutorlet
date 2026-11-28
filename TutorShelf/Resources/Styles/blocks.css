@@ -312,3 +312,6 @@ h1, h2, p, b { font-size: inherit; }
   background: var(--accent); color: #FFFFFF; font-size: var(--fs-s); line-height: var(--lh-s); letter-spacing: .08em;
 }
 .q-boss .qb { border: 1.5px solid var(--accent); border-radius: var(--radius); padding: 8px 10px; }
+
+/* Reading support (StudentNeeds): a little more space between letters and words. Sizes come from BlockMetrics. */
+body.reading { letter-spacing: .02em; word-spacing: .12em; }

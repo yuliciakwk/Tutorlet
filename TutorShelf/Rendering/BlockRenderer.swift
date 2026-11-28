@@ -44,7 +44,7 @@ nonisolated enum BlockRenderer {
         \(css)
         </style>
         </head>
-        <body class="skin-\(metrics.style.skin)" style="\(variables(metrics))">
+        <body class="\(metrics.style.bodyClass)" style="\(variables(metrics))">
         \(symbols)
         \(pages)
         </body>
@@ -101,7 +101,7 @@ nonisolated enum BlockRenderer {
         \(css)
         </style>
         </head>
-        <body class="skin-\(metrics.style.skin)" style="\(variables(metrics))">
+        <body class="\(metrics.style.bodyClass)" style="\(variables(metrics))">
         \(symbols)
         <div class="measure" style="width:\(px(metrics.contentWidth));display:flex;flex-direction:column">\(items)</div>
         </body>

@@ -264,6 +264,15 @@ nonisolated enum EngineV2Check {
         }
         checks.append(compare("Place-value parts", split, ["300 + 40 + 5", "300 + 5", "7"]))
 
+        // Layout needs read from the profile.
+        let needs = StudentNeeds(learningStyle: "Easily distracted, Likes clear steps", notes: "Has dyslexia; reads slowly")
+        let calm = StudentNeeds(learningStyle: "Loves games, Competitive", notes: "")
+        let nervous = StudentNeeds(learningStyle: "Gets anxious with tests", notes: "")
+        checks.append(compare("Profile needs",
+                              ["\(needs.roomy) \(needs.reading) \(needs.anxious)", "\(calm.roomy) \(calm.reading) \(calm.anxious)",
+                               "\(nervous.anxious)"],
+                              ["true true false", "false false false", "true"]))
+
         // Saving and reading back keeps every new item the same.
         if let saved = try? JSONEncoder().encode(part),
            let reloaded = try? JSONDecoder().decode(PartContent.self, from: saved) {

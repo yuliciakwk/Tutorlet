@@ -190,6 +190,10 @@ enum WorksheetGeneratorV2 {
     // The sizes for the student's level and the look from their brief: the skin (plain only
     // when the brief says so; otherwise the style picked on the plan screen), the plan's colours
     // at the brief's colour level, and the brief's rating icons.
+    static func needs(for student: Student) -> StudentNeeds {
+        StudentNeeds(learningStyle: student.learningStyle, notes: student.notes)
+    }
+
     static func metrics(for student: Student, plan: PackPlan) -> BlockMetrics {
         let brief = student.designBrief
         let skin = brief?.skin == "plain" ? "plain" : student.worksheetStyle.lowercased()
@@ -200,11 +204,12 @@ enum WorksheetGeneratorV2 {
                                        partLabel: plan.partLabel ?? "Part")
         metrics.style.mascot = Mascots.svg(Mascots.name(plan: plan, brief: brief, interests: student.interests,
                                                         skin: metrics.style.skin, level: student.level))
-        // A student who gets anxious with tests gets no clock and no score out of N, whatever the plan says.
-        let profile = (student.learningStyle + " " + student.notes).lowercased()
-        let anxious = ["anxious", "anxiety", "test stress"].contains { profile.contains($0) }
-        metrics.style.timed = (plan.timed ?? false) && !anxious
-        metrics.style.showScore = !anxious
+        // Roomier pages, reading support, and for a student who gets anxious with tests no clock
+        // and no score out of N, whatever the plan says.
+        let studentNeeds = Self.needs(for: student)
+        metrics.apply(studentNeeds)
+        metrics.style.timed = (plan.timed ?? false) && !studentNeeds.anxious
+        metrics.style.showScore = !studentNeeds.anxious
         return metrics
     }
 
@@ -239,6 +244,7 @@ enum WorksheetGeneratorV2 {
     static func request(student: Student, lesson: Lesson, plan: PackPlan) throws -> String {
         let full = try WorksheetGenerator.request(student: student, lesson: lesson)
         let details = full.range(of: "STUDENT (no name is shared)").map { String(full[$0.lowerBound...]) } ?? full
-        return details + "\n\nTHE WHOLE PLAN (write only your part):\n" + WorksheetGenerator.json(plan)
+        return details + Self.needs(for: student).requestLines
+            + "\n\nTHE WHOLE PLAN (write only your part):\n" + WorksheetGenerator.json(plan)
     }
 }

@@ -10,6 +10,11 @@ nonisolated struct PageStyle: Equatable {
     var mascot: String?                   // the character's SVG (cozy and game only), or nil
     var timed = false                     // a "My time" line in each part's header
     var showScore = true                  // "Score __ / N" in the strip (off for anxious students)
+    var roomy = false                     // StudentNeeds: more space
+    var reading = false                   // StudentNeeds: reading support (letter and word spacing)
+
+    // The <body> classes: the skin, plus "reading" for wider letter spacing.
+    var bodyClass: String { "skin-\(skin)" + (reading ? " reading" : "") }
 
     static let plain = PageStyle(palette: PageStyle.palette(for: "plain", from: nil, colorLevel: "calm"))
     static let skins = ["plain", "classic", "cozy", "game"]
