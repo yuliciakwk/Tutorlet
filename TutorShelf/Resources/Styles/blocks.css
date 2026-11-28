@@ -132,3 +132,9 @@ h1, h2, p, b { font-size: inherit; }
 .score .stars { display: inline-flex; gap: 6px; }
 .score .line { display: inline-block; width: 40px; height: 14px; margin: 0 4px; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
 .icon { width: 18px; height: 18px; color: var(--ink); }
+
+/* ---------- Answer key (tutor copy) ---------- */
+
+.krow { display: grid; grid-template-columns: repeat(var(--key-cols), 1fr); column-gap: 16px; }
+.ka { display: flex; }
+.kv { flex: 1; min-width: 0; overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 
 // Engine v2: Claude writes each part's content as short JSON (all parts at the same time),
 // then the app computes, lays out, draws and prints it. Turned on by the "New engine (beta)"
@@ -15,7 +16,7 @@ struct GeneratedPackV2: Codable {
 enum WorksheetGeneratorV2 {
 
     static func write(plan: PackPlan, student: Student, lesson: Lesson,
-                      progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data) {
+                      progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
         let packStarted = ContinuousClock.now
         let system = try WorksheetGenerator.resource("content-prompt", "txt")
         let context = try request(student: student, lesson: lesson, plan: plan)
@@ -44,7 +45,8 @@ enum WorksheetGeneratorV2 {
         // 2–5. Measure, lay out, draw and print. MathEngine already checked every arithmetic
         // item while decoding; the answers go into the answer key in M4.
         progress("Laying out the pages…")
-        let (layout, pdf) = try await render(parts: parts, title: plan.title)
+        let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
+                                                       partLabel: plan.partLabel ?? "Part")
 
         #if DEBUG
         // Per part: what was asked for and what came back, to see where extra pages come from.
@@ -58,17 +60,23 @@ enum WorksheetGeneratorV2 {
         print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
         #endif
         // Save the content as laid out (after any trimming), so the answer key will match the pages.
-        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf)
+        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf, tutorPDF)
     }
 
-    // Measures the blocks, lays out the pages, draws them and makes the PDF. Never calls Claude,
+    // Measures the blocks, lays out the pages, draws them and makes both PDFs. Never calls Claude,
     // so it can be re-run on saved content for free (see EngineV2Debug).
-    static func render(parts: [PartContent], title: String) async throws -> (layout: PackLayout, pdf: Data) {
+    // One render: the tutor copy is every page plus the answer key; the student copy is the
+    // same PDF without the key pages, so page numbers match in both.
+    static func render(parts: [PartContent], title: String, partLabel: String = "Part") async throws
+        -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
         let started = ContinuousClock.now
         let css = try BlockRenderer.stylesheet()
-        let metrics = try await BlockMeasurer().measure(parts, metrics: .standard, css: css)
-        let layout = Paginator.layout(parts: parts, metrics: metrics)
-        let html = BlockRenderer.document(for: layout, title: title, css: css, metrics: metrics)
+        let metrics = try await BlockMeasurer().measure(parts, metrics: .standard, css: css,
+                                                        packTitle: title, partLabel: partLabel)
+        let layout = Paginator.layout(parts: parts, metrics: metrics, packTitle: title, partLabel: partLabel)
+        let html = BlockRenderer.document(for: layout, title: title, css: css, metrics: metrics,
+                                          includeAnswerKey: true)
+        let totalPages = layout.pages.count + layout.keyPages.count
 
         let renderer = WorksheetRenderer()
         try await renderer.load(html: html)
@@ -83,12 +91,22 @@ enum WorksheetGeneratorV2 {
             print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
         }
         #endif
-        try await renderer.shrinkOverflowingPages(below: layout.pages.count)   // the safety net
-        let pdf = try await renderer.makePDF(pageCount: layout.pages.count)
+        try await renderer.shrinkOverflowingPages(below: totalPages)   // the safety net
+        let tutorPDF = try await renderer.makePDF(pageCount: totalPages)
+        let pdf = firstPages(of: tutorPDF, count: layout.pages.count)
         #if DEBUG
         print("⏱ v2 measure, layout and PDF: \(Stopwatch.seconds(since: started))")
         #endif
-        return (layout, pdf)
+        return (layout, pdf, tutorPDF)
+    }
+
+    // The student copy: the tutor copy without the answer key pages at the end.
+    static func firstPages(of pdf: Data, count: Int) -> Data {
+        guard let document = PDFDocument(data: pdf) else { return pdf }
+        while document.pageCount > count {
+            document.removePage(at: document.pageCount - 1)
+        }
+        return document.dataRepresentation() ?? pdf
     }
 
     #if DEBUG

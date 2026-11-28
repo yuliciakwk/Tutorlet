@@ -39,6 +39,7 @@ nonisolated struct BlockMetrics: Equatable {
     var writingLine = 26.0
     var workSmall = 60.0, workMedium = 110.0, workLarge = 170.0
     var scoreStripHeight = 36.0
+    var keyColumns = 3                // answers per row in the answer key
 
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
@@ -121,7 +122,19 @@ nonisolated struct BlockMetrics: Equatable {
             return 16 + text("Tip: " + tip.text, width: contentWidth - 3 - 20)
         case .scoreStrip:
             return scoreStripHeight
+        case .keyHeader:
+            return height(of: .header(title: "Answer key", minutes: 0))
+        case .keyRow(let answers):
+            return answers.map(keyCellHeight).max() ?? lineHeight
         }
+    }
+
+    // One answer in the key, measured on its own at the key's column width.
+    func keyCellHeight(_ answer: KeyAnswer) -> Double {
+        if let real = measured[BlockRenderer.keyCellKey(answer)] { return real }
+        let columns = Double(keyColumns)
+        let column = (contentWidth - 16 * (columns - 1)) / columns - numberWidth
+        return Double(lines(answer.answer, width: column)) * lineHeight
     }
 
     private func questionHeight(_ item: ContentItem) -> Double {
@@ -192,6 +205,11 @@ nonisolated struct BlockMetrics: Equatable {
 
 // MARK: - Blocks and pages
 
+nonisolated struct KeyAnswer: Equatable {
+    var number: Int
+    var answer: String
+}
+
 nonisolated struct NumberedSum: Equatable {
     var number: Int
     var sum: Arithmetic
@@ -208,6 +226,8 @@ nonisolated struct PageBlock: Equatable {
         case question(number: Int, item: ContentItem)
         case tip(TipBox)
         case scoreStrip(questions: Int)
+        case keyHeader(packTitle: String)              // first answer-key page
+        case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
     }
 
     var kind: Kind
@@ -251,6 +271,7 @@ nonisolated struct LaidOutPage: Equatable {
     var usedHeight = 0.0
     var scale = 1.0                // below 1 when a squeezed page is drawn slightly smaller
     var extraSpace = 0.0           // added above each block where spreadsAbove is true
+    var isAnswerKey = false
 
     // Where extra space may go when a page is spread out: above questions and section headings
     // in the middle of the page. Not between the title, name/date and lesson at the top, not
@@ -259,7 +280,7 @@ nonisolated struct LaidOutPage: Equatable {
         guard index > 0 else { return false }
         func isTop(_ kind: PageBlock.Kind) -> Bool {
             switch kind {
-            case .header, .continued, .nameDate, .lesson: return true
+            case .header, .continued, .nameDate, .lesson, .keyHeader: return true
             default: return false
             }
         }
@@ -291,13 +312,15 @@ nonisolated struct PackLayout: Equatable {
     var parts: [PartContent]       // the content as laid out, after any trimming: save this one
     var skippedItems: Int          // number lines, ten-frames and bar models, until M5
     var trimmedItems: Int          // questions dropped so a part fits its pages
+    var keyPages: [LaidOutPage]    // the answer key, for the tutor copy only
 }
 
 // MARK: - Paginator
 
 nonisolated enum Paginator {
 
-    static func layout(parts: [PartContent], metrics: BlockMetrics = .standard) -> PackLayout {
+    static func layout(parts: [PartContent], metrics: BlockMetrics = .standard,
+                       packTitle: String = "", partLabel: String = "Part") -> PackLayout {
         var pages: [LaidOutPage] = []
         var finalParts: [PartContent] = []
         var skipped = 0
@@ -343,7 +366,41 @@ nonisolated enum Paginator {
             finalParts.append(content)
             skipped += built.skipped
         }
-        return PackLayout(pages: pages, parts: finalParts, skippedItems: skipped, trimmedItems: trimmed)
+        let key = answerKey(for: finalParts, packTitle: packTitle, partLabel: partLabel, metrics: metrics)
+        return PackLayout(pages: pages, parts: finalParts, skippedItems: skipped, trimmedItems: trimmed, keyPages: key)
+    }
+
+    // MARK: - Answer key
+
+    // Built from the parts as laid out (after any trimming), so it always matches the pages.
+    // Not spread out like question pages: a key reads best compact.
+    static func answerKey(for parts: [PartContent], packTitle: String, partLabel: String,
+                          metrics: BlockMetrics) -> [LaidOutPage] {
+        var blocks = [PageBlock(.keyHeader(packTitle: packTitle), metrics: metrics)]
+        for (index, part) in parts.enumerated() {
+            let answers = keyAnswers(for: part)
+            guard !answers.isEmpty else { continue }
+            blocks.append(PageBlock(.sectionBar(heading: "\(partLabel) \(index + 1) · \(part.title)", instructions: nil),
+                                    metrics: metrics))
+            let perRow = metrics.keyColumns
+            for start in stride(from: 0, to: answers.count, by: perRow) {
+                blocks.append(PageBlock(.keyRow(Array(answers[start..<min(start + perRow, answers.count)])), metrics: metrics))
+            }
+        }
+        var pages = paginate(blocks, partTitle: "Answer key", metrics: metrics)
+        for index in pages.indices { pages[index].isAnswerKey = true }
+        return pages
+    }
+
+    // Every numbered question's answer, numbered exactly as on the pages (bodyBlocks).
+    static func keyAnswers(for part: PartContent) -> [KeyAnswer] {
+        var number = 0
+        var answers: [KeyAnswer] = []
+        for item in part.sections.flatMap(\.items) where item.isNumbered {
+            number += 1
+            answers.append(KeyAnswer(number: number, answer: MathEngine.answer(for: item) ?? "Answers will vary"))
+        }
+        return answers
     }
 
     // Every block of a part, in order: title, name and date, quick lesson, questions, score strip.
@@ -506,16 +563,16 @@ nonisolated enum Paginator {
 nonisolated extension PartContent {
     // Items that get drawn (visual items wait for M5, tips aren't questions).
     var drawnItemCount: Int {
-        sections.reduce(0) { $0 + $1.items.filter(\.isDroppable).count }
+        sections.reduce(0) { $0 + $1.items.filter(\.isNumbered).count }
     }
 
     // The same part with one question fewer: the last one in the section with the most
     // questions, so every section keeps at least one. nil if there's nothing left to drop.
     func droppingOneItem() -> PartContent? {
-        let counts = sections.map { $0.items.filter(\.isDroppable).count }
+        let counts = sections.map { $0.items.filter(\.isNumbered).count }
         guard let most = counts.max(), most >= 2,
               let sectionIndex = counts.lastIndex(of: most),
-              let itemIndex = sections[sectionIndex].items.lastIndex(where: \.isDroppable) else { return nil }
+              let itemIndex = sections[sectionIndex].items.lastIndex(where: \.isNumbered) else { return nil }
         var copy = self
         copy.sections[sectionIndex].items.remove(at: itemIndex)
         return copy
@@ -523,7 +580,9 @@ nonisolated extension PartContent {
 }
 
 nonisolated extension ContentItem {
-    var isDroppable: Bool {
+    // Questions that are drawn and numbered (visual items join in M5; tips aren't questions).
+    // The same rule numbers the pages (bodyBlocks) and the answer key.
+    var isNumbered: Bool {
         switch self {
         case .arithmetic, .short, .choice, .fill, .word, .written: return true
         case .numberLine, .tenFrame, .barModel, .tip: return false

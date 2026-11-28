@@ -18,11 +18,20 @@ nonisolated enum BlockRenderer {
         return css
     }
 
+    // The tutor copy adds the answer key at the end. Question pages are numbered the same in
+    // both copies ("Page 3 of 7"); key pages have their own count.
     static func document(for layout: PackLayout, title: String, css: String,
-                         metrics: BlockMetrics = .standard, skin: String = "plain") -> String {
-        let pages = layout.pages.enumerated().map { index, page in
-            pageHTML(page, number: index + 1, of: layout.pages.count, metrics: metrics)
-        }.joined(separator: "\n")
+                         metrics: BlockMetrics = .standard, skin: String = "plain",
+                         includeAnswerKey: Bool = false) -> String {
+        var pageList = layout.pages.enumerated().map { index, page in
+            pageHTML(page, footer: "Page \(index + 1) of \(layout.pages.count)", metrics: metrics)
+        }
+        if includeAnswerKey {
+            pageList += layout.keyPages.enumerated().map { index, page in
+                pageHTML(page, footer: "Answer key \(index + 1) of \(layout.keyPages.count)", metrics: metrics)
+            }
+        }
+        let pages = pageList.joined(separator: "\n")
 
         return """
         <!DOCTYPE html>
@@ -46,7 +55,7 @@ nonisolated enum BlockRenderer {
     // Each block sits in a box at least as tall as the paginator planned, so the page
     // looks exactly like the plan. If an estimate was too small, the box grows and pushes
     // the footer down, and the safety net catches it.
-    static func pageHTML(_ page: LaidOutPage, number: Int, of total: Int, metrics: BlockMetrics) -> String {
+    static func pageHTML(_ page: LaidOutPage, footer: String, metrics: BlockMetrics) -> String {
         let blocks = page.blocks.enumerated().map { index, block in
             var kind = "blk"
             if case .scoreStrip = block.kind { kind += " blk-score" }      // sits at the bottom of the page
@@ -59,7 +68,7 @@ nonisolated enum BlockRenderer {
         }.joined()
         return """
         <section class="page"><div class="content" style="\(contentStyle(page, metrics: metrics))">\(blocks)</div>\
-        <div class="footer"><span>\(escape(page.partTitle))</span><span>Page \(number) of \(total)</span></div></section>
+        <div class="footer"><span>\(escape(page.partTitle))</span><span>\(footer)</span></div></section>
         """
     }
 
@@ -70,12 +79,12 @@ nonisolated enum BlockRenderer {
     // Blocks with fixed heights (name and date, sums, score strip…) return nil.
     static func measureKey(_ kind: PageBlock.Kind, metrics: BlockMetrics) -> String? {
         switch kind {
-        case .header, .lesson, .sectionBar, .tip:
+        case .header, .lesson, .sectionBar, .tip, .keyHeader:
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
-        case .continued, .nameDate, .sums, .scoreStrip:
-            return nil
+        case .continued, .nameDate, .sums, .scoreStrip, .keyRow:
+            return nil                // key rows are measured cell by cell (keyCellKey)
         }
     }
 
@@ -155,6 +164,12 @@ nonisolated enum BlockRenderer {
         case .tip(let tip):
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
 
+        case .keyHeader(let packTitle):
+            return "<div class=\"hdr\"><h1>Answer key</h1><div class=\"meta\">For the tutor · \(escape(packTitle))</div></div>"
+
+        case .keyRow(let answers):
+            return "<div class=\"krow\">\(answers.map(keyCell).joined())</div>"
+
         case .scoreStrip(let questions):
             let stars = String(repeating: "<svg class=\"icon\"><use href=\"#star\"/></svg>", count: 5)
             return "<div class=\"score\"><span class=\"label\">How did it go?</span>"
@@ -186,6 +201,15 @@ nonisolated enum BlockRenderer {
         }
     }
 
+    static func keyCell(_ answer: KeyAnswer) -> String {
+        "<div class=\"ka\"><span class=\"n\">\(answer.number).</span><span class=\"kv\">\(escape(answer.answer))</span></div>"
+    }
+
+    // A key answer measured alone in a key row, so it gets the column's width.
+    static func keyCellKey(_ answer: KeyAnswer) -> String {
+        "<div class=\"krow\">\(keyCell(KeyAnswer(number: 0, answer: answer.answer)))</div>"
+    }
+
     // A blank (___) is drawn 64pt wide; for height estimates it counts as 12 letters.
     static func blankAsLetters(_ text: String) -> String {
         text.replacing(/_{2,}/, with: String(repeating: "x", count: 12))
@@ -210,7 +234,7 @@ nonisolated enum BlockRenderer {
         ]
         return values
             .map { "--\($0.0):\(px($0.1))" }
-            .joined(separator: ";")
+            .joined(separator: ";") + ";--key-cols:\(m.keyColumns)"
     }
 
     static func px(_ value: Double) -> String {

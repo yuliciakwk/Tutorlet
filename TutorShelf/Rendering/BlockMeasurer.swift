@@ -21,7 +21,8 @@ final class BlockMeasurer: NSObject, WKNavigationDelegate {
 
     // Returns the metrics with the measured heights filled in. Anything that can't be
     // measured keeps its estimate, so this never makes a layout worse.
-    func measure(_ parts: [PartContent], metrics: BlockMetrics, css: String) async throws -> BlockMetrics {
+    func measure(_ parts: [PartContent], metrics: BlockMetrics, css: String,
+                 packTitle: String = "", partLabel: String = "Part") async throws -> BlockMetrics {
         var keys: [String] = []
         var seen: Set<String> = []
         for part in parts {
@@ -29,6 +30,18 @@ final class BlockMeasurer: NSObject, WKNavigationDelegate {
                 if let key = BlockRenderer.measureKey(block.kind, metrics: metrics), seen.insert(key).inserted {
                     keys.append(key)
                 }
+            }
+            for answer in Paginator.keyAnswers(for: part) {
+                let key = BlockRenderer.keyCellKey(answer)
+                if seen.insert(key).inserted { keys.append(key) }
+            }
+        }
+        // The answer key's own heading and part headings.
+        let keyHeadings = [PageBlock.Kind.keyHeader(packTitle: packTitle)]
+            + parts.enumerated().map { PageBlock.Kind.sectionBar(heading: "\(partLabel) \($0.offset + 1) · \($0.element.title)", instructions: nil) }
+        for kind in keyHeadings {
+            if let key = BlockRenderer.measureKey(kind, metrics: metrics), seen.insert(key).inserted {
+                keys.append(key)
             }
         }
         guard !keys.isEmpty else { return metrics }

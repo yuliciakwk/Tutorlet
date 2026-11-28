@@ -17,6 +17,8 @@ struct GenerateWorksheetView: View {
     @State private var pack: GeneratedPack?
     @State private var pdf: Data?
     @State private var packV2: GeneratedPackV2?
+    @State private var tutorPDF: Data?             // engine v2: the pages plus the answer key
+    @State private var showingTutorCopy = false
     @AppStorage("useEngineV2") private var useEngineV2 = false
 
     let styles = ["Classic", "Cozy", "Game"]
@@ -163,7 +165,7 @@ struct GenerateWorksheetView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Toggle("New engine (beta)", isOn: $useEngineV2)
                                 .font(.rounded(.subheadline, .bold))
-                            Text("Faster, with the app checking the math. Plain pages for now: no cover, answer key or pictures yet.")
+                            Text("Faster, with the app checking the math, and a tutor copy with the answer key. Plain pages for now: no cover or pictures yet.")
                                 .font(.rounded(.footnote, .medium))
                                 .foregroundStyle(Theme.secondaryText)
                         }
@@ -184,8 +186,15 @@ struct GenerateWorksheetView: View {
 
     var previewScreen: some View {
         VStack(spacing: 12) {
-            if let pdf {
-                PDFPreview(data: pdf)
+            if tutorPDF != nil {
+                Picker("Copy", selection: $showingTutorCopy) {
+                    Text("Student copy").tag(false)
+                    Text("Tutor copy").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            if let shown = showingTutorCopy ? (tutorPDF ?? pdf) : pdf {
+                PDFPreview(data: shown)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             HStack(spacing: 12) {
@@ -262,11 +271,14 @@ struct GenerateWorksheetView: View {
                 pack = nil
                 packV2 = result.pack
                 pdf = result.pdf
+                tutorPDF = result.tutorPDF
+                showingTutorCopy = false
             } else {
                 let result = try await WorksheetGenerator.write(plan: plan, student: student, lesson: lesson) { message in
                     status = message
                 }
                 packV2 = nil
+                tutorPDF = nil
                 pack = result.pack
                 pdf = result.pdf
             }
@@ -289,6 +301,7 @@ struct GenerateWorksheetView: View {
             worksheet.content = try? JSONEncoder().encode(pack)
         } else if let packV2 {
             worksheet.content = try? JSONEncoder().encode(packV2)   // tagged "engine": 2
+            worksheet.tutorFileData = tutorPDF
         }
         student.worksheets.append(worksheet)
         worksheet.lesson = lesson

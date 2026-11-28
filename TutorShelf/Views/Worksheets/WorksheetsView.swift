@@ -44,6 +44,15 @@ struct WorksheetList: View {
                     .card()
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    if worksheet.tutorFileData != nil {
+                        Button {
+                            previewURL = worksheet.temporaryURL(tutorCopy: true)
+                        } label: {
+                            Label("Open tutor copy (answer key)", systemImage: "key")
+                        }
+                    }
+                }
             }
 
             Button {

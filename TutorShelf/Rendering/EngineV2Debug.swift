@@ -41,14 +41,14 @@ enum EngineV2Debug {
         return nil
     }
 
-    // Same steps as a real pack after Claude: measure, lay out, draw, PDF. Then prints how much
+    // Same steps as a real pack after Claude: measure, lay out, draw, PDF (tutor copy). Then prints how much
     // room each page has left; with measured heights that is what you'll see on the page.
     private static func pdf(parts: [PartContent], title: String) async throws -> URL {
         let start = ContinuousClock.now
-        let (layout, pdf) = try await WorksheetGeneratorV2.render(parts: parts, title: title)
+        let (layout, _, tutorPDF) = try await WorksheetGeneratorV2.render(parts: parts, title: title)
 
         let metrics = BlockMetrics.standard
-        for (index, page) in layout.pages.enumerated() {
+        for (index, page) in (layout.pages + layout.keyPages).enumerated() {
             let hasStrip = page.blocks.contains { if case .scoreStrip = $0.kind { return true } else { return false } }
             let empty = metrics.contentHeight - page.usedHeight * page.scale
             print("v2 page \(index + 1) (\(page.partTitle)): "
@@ -58,8 +58,8 @@ enum EngineV2Debug {
         }
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(title.replacingOccurrences(of: "/", with: "-")).pdf")
-        try pdf.write(to: url)
-        print("⏱ v2 \(title): \(layout.pages.count) pages in \(Stopwatch.seconds(since: start)), no Claude calls")
+        try tutorPDF.write(to: url)      // the tutor copy, so the answer key shows too
+        print("⏱ v2 \(title): \(layout.pages.count) pages + \(layout.keyPages.count) answer key in \(Stopwatch.seconds(since: start)), no Claude calls")
         return url
     }
 }
