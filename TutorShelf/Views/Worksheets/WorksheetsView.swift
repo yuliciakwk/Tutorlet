@@ -59,6 +59,22 @@ struct WorksheetList: View {
                 Text("Preview sample worksheet").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
+
+            #if DEBUG
+            // Engine v2 check (M2): lays out and draws the sample part, then shows the PDF.
+            Button {
+                Task {
+                    do {
+                        previewURL = try await EngineV2Debug.samplePDF()
+                    } catch {
+                        print("❌ v2 sample: \(error.localizedDescription)")
+                    }
+                }
+            } label: {
+                Text("Engine v2 sample PDF").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            #endif
         }
         .fileImporter(isPresented: $showingImporter,
                       allowedContentTypes: [.pdf, .image]) { result in

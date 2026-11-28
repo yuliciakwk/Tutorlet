@@ -1,0 +1,178 @@
+import Foundation
+
+// Engine v2: turns laid-out pages into one HTML document, using the shared
+// stylesheet (blocks.css) and a skin. WorksheetRenderer then prints it to PDF,
+// the same way it does for v1.
+nonisolated enum BlockRenderer {
+
+    nonisolated enum RenderError: LocalizedError {
+        case missingStylesheet
+        var errorDescription: String? { "blocks.css is missing from the app bundle." }
+    }
+
+    static func stylesheet() throws -> String {
+        guard let url = Bundle.main.url(forResource: "blocks", withExtension: "css"),
+              let css = try? String(contentsOf: url, encoding: .utf8) else {
+            throw RenderError.missingStylesheet
+        }
+        return css
+    }
+
+    static func document(for layout: PackLayout, title: String, css: String,
+                         metrics: BlockMetrics = .standard, skin: String = "plain") -> String {
+        let pages = layout.pages.enumerated().map { index, page in
+            pageHTML(page, number: index + 1, of: layout.pages.count, metrics: metrics)
+        }.joined(separator: "\n")
+
+        return """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=\(Int(metrics.pageWidth))">
+        <title>\(escape(title))</title>
+        <style>
+        \(css)
+        </style>
+        </head>
+        <body class="skin-\(skin)" style="\(variables(metrics))">
+        \(symbols)
+        \(pages)
+        </body>
+        </html>
+        """
+    }
+
+    // Each block sits in a box at least as tall as the paginator planned, so the page
+    // looks exactly like the plan. If an estimate was too small, the box grows and pushes
+    // the footer down, and the safety net catches it.
+    static func pageHTML(_ page: LaidOutPage, number: Int, of total: Int, metrics: BlockMetrics) -> String {
+        let blocks = page.blocks.map { block in
+            "<div class=\"blk\" style=\"min-height:\(px(block.height))\">\(html(for: block.kind, metrics: metrics))</div>"
+        }.joined()
+        return """
+        <section class="page"><div class="content">\(blocks)</div>\
+        <div class="footer"><span>\(escape(page.partTitle))</span><span>Page \(number) of \(total)</span></div></section>
+        """
+    }
+
+    // MARK: - Blocks
+
+    static func html(for kind: PageBlock.Kind, metrics: BlockMetrics) -> String {
+        switch kind {
+        case .header(let title, let minutes):
+            return "<div class=\"hdr\"><h1>\(escape(title))</h1><div class=\"meta\">\(minutes) minutes</div></div>"
+
+        case .continued(let title):
+            return "<div class=\"hdr cont\"><div class=\"meta\">\(escape(title)) · continued</div></div>"
+
+        case .nameDate:
+            return "<div class=\"namedate\"><b>Name</b><span class=\"line wide\"></span><b>Date</b><span class=\"line\"></span></div>"
+
+        case .lesson(let lesson):
+            let example = lesson.example.map { "<p class=\"ex\"><b>Example:</b> \(escape($0))</p>" } ?? ""
+            return "<div class=\"lesson\"><div class=\"label\">Quick lesson</div><p>\(escape(lesson.text))</p>\(example)</div>"
+
+        case .sectionBar(let heading, let instructions):
+            let instr = instructions.map { "<p class=\"instr\">\(escape($0))</p>" } ?? ""
+            return "<div class=\"sec\"><h2>\(escape(heading))</h2>\(instr)</div>"
+
+        case .sums(let row, .inline):
+            let cells = row.map { item in
+                "<div class=\"sum\"><span class=\"n\">\(item.number).</span>"
+                + "<span class=\"expr\">\(escape(MathEngine.expression(item.sum))) =</span><span class=\"abox\"></span></div>"
+            }.joined()
+            return "<div class=\"sums\">\(cells)</div>"
+
+        case .sums(let row, .vertical):
+            let cells = row.map { item in
+                let b = item.sum.b < 0 ? "(\(MathEngine.format(item.sum.b)))" : MathEngine.format(item.sum.b)
+                return "<div class=\"v\"><span class=\"n\">\(item.number).</span><div class=\"stack\">"
+                    + "<div>\(escape(MathEngine.format(item.sum.a)))</div>"
+                    + "<div class=\"opline\"><span>\(item.sum.op.rawValue)</span><span>\(escape(b))</span></div>"
+                    + "<div class=\"bar\"></div><div class=\"abox\"></div></div></div>"
+            }.joined()
+            return "<div class=\"vsums\">\(cells)</div>"
+
+        case .question(let number, let item):
+            var fill = ""
+            if case .fill = item { fill = " q-fill" }
+            return "<div class=\"q\(fill)\"><span class=\"n\">\(number).</span><div class=\"qb\">\(questionBody(item, metrics: metrics))</div></div>"
+
+        case .tip(let tip):
+            return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
+
+        case .scoreStrip(let questions):
+            let stars = String(repeating: "<svg class=\"icon\"><use href=\"#star\"/></svg>", count: 5)
+            return "<div class=\"score\"><span class=\"label\">How did it go?</span>"
+                + "<span class=\"stars\">\(stars)</span>"
+                + "<span>Score <span class=\"line\"></span> / \(questions)</span></div>"
+        }
+    }
+
+    private static func questionBody(_ item: ContentItem, metrics: BlockMetrics) -> String {
+        switch item {
+        case .short(let x):
+            return "<div class=\"row\"><p>\(escape(x.prompt))</p><span class=\"abox\"></span></div>"
+        case .choice(let x):
+            let chips = x.options.map { "<span class=\"chip\">\(escape($0))</span>" }.joined()
+            return "<p>\(escape(x.prompt))</p><div class=\"chips\">\(chips)</div>"
+        case .fill(let x):
+            let text = escape(x.text).replacing(/_{2,}/, with: "<span class=\"blank\"></span>")
+            return "<p class=\"fill\">\(text)</p>"
+        case .word(let x):
+            return "<p>\(escape(x.prompt))</p>"
+                + "<div class=\"work\" style=\"height:\(px(metrics.workHeight(x.work)))\"></div>"
+                + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div>"
+        case .written(let x):
+            return "<p>\(escape(x.prompt))</p><div class=\"lines\">"
+                + String(repeating: "<div></div>", count: x.lines) + "</div>"
+        case .arithmetic, .numberLine, .tenFrame, .barModel, .tip:
+            return ""                 // these have their own blocks
+        }
+    }
+
+    // A blank (___) is drawn 64pt wide; for height estimates it counts as 12 letters.
+    static func blankAsLetters(_ text: String) -> String {
+        text.replacing(/_{2,}/, with: String(repeating: "x", count: 12))
+    }
+
+    // MARK: - Helpers
+
+    // The sizes from BlockMetrics, as CSS variables for blocks.css.
+    static func variables(_ m: BlockMetrics) -> String {
+        let values: [(String, Double)] = [
+            ("page-w", m.pageWidth), ("page-h", m.pageHeight),
+            ("m-top", m.marginTop), ("m-side", m.marginSide), ("m-bottom", m.marginBottom),
+            ("footer-h", m.footerHeight), ("content-h", m.contentHeight),
+            ("gap", m.gap), ("num-w", m.numberWidth),
+            ("fs", m.fontSize), ("lh", m.lineHeight), ("fs-s", m.smallSize), ("lh-s", m.smallLine),
+            ("fs-title", m.titleSize), ("lh-title", m.titleLine),
+            ("fs-head", m.headingSize), ("lh-head", m.headingLine), ("fs-sum", m.sumSize),
+            ("namedate-h", m.nameDateHeight), ("box-w", m.answerBoxWidth), ("box-h", m.answerBoxHeight),
+            ("sum-row", m.sumRowHeight), ("vsum", m.verticalSumHeight),
+            ("chip-h", m.chipHeight), ("chip-gap", m.chipGap), ("chip-row-gap", m.chipRowGap),
+            ("fill-line", m.fillLine), ("write-line", m.writingLine), ("score-h", m.scoreStripHeight),
+        ]
+        return values
+            .map { "--\($0.0):\(px($0.1))" }
+            .joined(separator: ";")
+    }
+
+    static func px(_ value: Double) -> String {
+        value == value.rounded() ? "\(Int(value))px" : "\(value)px"
+    }
+
+    static func escape(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+    }
+
+    static let symbols = """
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    </svg>
+    """
+}
