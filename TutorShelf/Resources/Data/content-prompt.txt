@@ -36,7 +36,7 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
 { "type": "written", "prompt": "Explain how you know.", "lines": 3 }
   1–6 lines. No answer.
 { "type": "tip", "text": "Two negatives make a positive." }
-  A short hint. At most one per section.
+  A short hint about the math. At most one per section. Never a self-rating or "How did I do?" tip: the app adds a score strip at the end of every part.
 
 Pictures (the app draws them; NO answer: the app works it out):
 { "type": "numberLine", "from": -10, "to": 10, "prompt": "Mark -4 and 3 on the number line.", "marks": [-4, 3] }

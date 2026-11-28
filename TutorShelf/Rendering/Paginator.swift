@@ -15,6 +15,7 @@ nonisolated struct BlockMetrics: Equatable {
     var marginBottom = 24.0
     var footerHeight = 22.0
     var gap = 12.0                    // space between blocks
+    var sectionSpace = 10.0           // extra space above every section heading, so sections stand apart
     var numberWidth = 24.0            // the "1." column
 
     // Text
@@ -80,7 +81,7 @@ nonisolated struct BlockMetrics: Equatable {
             m.titleSize = 24; m.titleLine = 30
             m.headingSize = 16; m.headingLine = 22
             m.sumSize = 15; m.sumRowHeight = 38
-            m.numberWidth = 28; m.gap = 14
+            m.numberWidth = 28; m.gap = 14; m.sectionSpace = 12
             m.nameDateHeight = 28
             m.answerBoxWidth = 130; m.answerBoxHeight = 34
             m.chipHeight = 30; m.fillLine = 28; m.writingLine = 32
@@ -92,7 +93,7 @@ nonisolated struct BlockMetrics: Equatable {
             m.titleSize = 18; m.titleLine = 24
             m.headingSize = 13; m.headingLine = 18
             m.sumSize = 12; m.sumRowHeight = 28
-            m.gap = 10
+            m.gap = 10; m.sectionSpace = 8
             m.answerBoxHeight = 26
             m.fillLine = 22; m.writingLine = 24
             m.workSmall = 54; m.workMedium = 96; m.workLarge = 150
@@ -150,7 +151,7 @@ nonisolated struct BlockMetrics: Equatable {
             }
             return height
         case .sectionBar(let heading, let instructions, _):
-            var height = Double(lines(heading, width: contentWidth, size: headingSize, bold: true)) * headingLine + 4 + 1
+            var height = sectionSpace + Double(lines(heading, width: contentWidth, size: headingSize, bold: true)) * headingLine + 4 + 1
             if let instructions {
                 height += 2 + Double(lines(instructions, width: contentWidth, size: smallSize)) * smallLine
             }

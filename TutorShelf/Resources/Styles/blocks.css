@@ -102,7 +102,7 @@ h1, h2, p, b { font-size: inherit; }
 
 /* ---------- Section bar ---------- */
 
-.sec { padding-bottom: 4px; border-bottom: 1px solid var(--tone, var(--rule)); }
+.sec { padding-top: var(--sec-space); padding-bottom: 4px; border-bottom: 1px solid var(--tone, var(--rule)); }
 .sec h2 { min-height: var(--lh-head); font-family: var(--head-font); font-size: var(--fs-head); line-height: var(--lh-head); font-weight: 700; color: var(--tone, var(--ink)); }
 .skin-plain .sec { border-bottom-color: var(--rule); }
 .sec .instr { margin-top: 2px; font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }

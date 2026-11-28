@@ -380,7 +380,7 @@ nonisolated enum BlockRenderer {
             ("page-w", m.pageWidth), ("page-h", m.pageHeight),
             ("m-top", m.marginTop), ("m-side", m.marginSide), ("m-bottom", m.marginBottom),
             ("footer-h", m.footerHeight), ("content-h", m.contentHeight),
-            ("gap", m.gap), ("num-w", m.numberWidth),
+            ("gap", m.gap), ("sec-space", m.sectionSpace), ("num-w", m.numberWidth),
             ("fs", m.fontSize), ("lh", m.lineHeight), ("fs-s", m.smallSize), ("lh-s", m.smallLine),
             ("fs-title", m.titleSize), ("lh-title", m.titleLine),
             ("fs-head", m.headingSize), ("lh-head", m.headingLine), ("fs-sum", m.sumSize),
