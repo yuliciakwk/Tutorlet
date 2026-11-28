@@ -126,8 +126,9 @@ New:
 - `Models/PackContentSample.swift`: DEBUG-only sample part and the M1 check (Xcode preview "Engine v2 · M1 check")
 - `Services/MathEngine.swift`: answers for arithmetic, ten-frame, number line, bar model
 - `Services/WorksheetGeneratorV2.swift`: content requests (parallel), compute, paginate, render, PDF
-- `Rendering/Paginator.swift`: block heights and page breaks
+- `Rendering/Paginator.swift`: `BlockMetrics` (every size; passed to `blocks.css` as CSS variables), `PageBlock` heights and page breaks
 - `Rendering/BlockRenderer.swift`: block → HTML
+- `Rendering/EngineV2Debug.swift`: DEBUG-only M2 check, the "Engine v2 sample PDF" button on a student's Worksheets tab (console: planned vs drawn height per page)
 - `Resources/Styles/blocks.css`: shared stylesheet with skin variables
 - `Resources/Data/content-prompt.txt`: the content step's instructions and JSON format
 
@@ -139,7 +140,7 @@ Changed (small):
 
 - [x] **M1 Content format + math engine.** `PackContent.swift`, `MathEngine.swift`, a sample part in code.
   No UI. Check: the sample decodes and every arithmetic answer is right.
-- [ ] **M2 Renderer + plain skin + paginator.** `blocks.css` (plain skin), `BlockRenderer`, `Paginator`.
+- [x] **M2 Renderer + plain skin + paginator.** `blocks.css` (plain skin), `BlockRenderer`, `Paginator`.
   A debug button renders the sample part to a PDF. Check: pages fit, nothing overlaps.
 - [ ] **M3 Content step behind the switch.** `content-prompt.txt`, `WorksheetGeneratorV2`, the toggle.
   Check: a real pack in under 45 s, `⏱` lines in the console.
