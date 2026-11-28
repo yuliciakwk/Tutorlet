@@ -98,6 +98,8 @@ The app builds each pack in steps, so the tutor can check the plan before the pa
 
 `cover` is the cover (Game, Cozy) or the plan page (Classic). `certificate` is null if the plan has none.
 
+**Balanced parts.** All parts are written at the same time, so the pack is only as fast as its longest part. Plan parts of similar size: each part is 1–2 pages, never more. If a part would need 3 or more pages, split it into two parts.
+
 **STEP: PART n** — the pages for part n of the approved plan.
 
 ```json

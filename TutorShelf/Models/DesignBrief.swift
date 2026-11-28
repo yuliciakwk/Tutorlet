@@ -12,11 +12,28 @@ struct DesignBrief: Codable, Equatable {
     var rationale: String       // one line: why this fits the student
     var editedByTutor: Bool?    // true once the tutor has changed it by hand
     var colors: String?         // "calm", "balanced" or "bright"; nil means decide from playfulness
+    var icons: String?          // "stars", "hearts", "faces" or "circles" for ratings; nil means stars
 
     static let skins = ["plain", "classic", "cozy", "game"]
     static let rewards = ["none", "certificate", "bingo", "boss"]
     static let visualOptions = ["mostly text", "balanced", "mostly pictures"]
     static let colorOptions = ["calm", "balanced", "bright"]
+    static let iconOptions = ["stars", "hearts", "faces", "circles"]
+
+    // The icon to use for ratings and decorations: stars unless another was chosen.
+    var iconStyle: String {
+        if let icons, Self.iconOptions.contains(icons) { return icons }
+        return "stars"
+    }
+
+    // How the worksheet's self-check wording should match the icons.
+    var iconWording: String {
+        switch iconStyle {
+        case "faces": "faces from unhappy to happy. Self-check label under 6 words, e.g. \"Circle how it felt:\""
+        case "circles": "numbers 1 to 5. Self-check label under 6 words, e.g. \"Circle a number:\""
+        default: "\(iconStyle). Self-check label under 6 words, e.g. \"How did I do?\""
+        }
+    }
 
     // The colour level to use: the one set, or one that matches playfulness.
     var colorLevel: String {
@@ -36,6 +53,7 @@ struct DesignBrief: Codable, Equatable {
         if !Self.rewards.contains(reward) { brief.reward = "none" }
         if !Self.visualOptions.contains(visuals) { brief.visuals = "balanced" }
         if let colors, !Self.colorOptions.contains(colors) { brief.colors = nil }
+        if let icons, !Self.iconOptions.contains(icons) { brief.icons = nil }
         if let theme, theme.trimmingCharacters(in: .whitespaces).isEmpty { brief.theme = nil }
         return brief
     }
