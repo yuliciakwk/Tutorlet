@@ -66,7 +66,7 @@ enum EngineV2Debug {
             throw ContentError.unusable("no v2 pack yet: make one with the beta switch on first")
         }
         return try await pdf(parts: pack.parts, title: pack.plan.title, certificate: pack.plan.certificate,
-                             cover: WorksheetGeneratorV2.cover(for: pack.plan),
+                             cover: WorksheetGeneratorV2.cover(for: pack.plan, level: student.level),
                              metrics: WorksheetGeneratorV2.metrics(for: student, plan: pack.plan))
     }
 

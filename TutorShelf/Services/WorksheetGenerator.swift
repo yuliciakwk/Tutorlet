@@ -20,6 +20,7 @@ struct GeneratedPart: Codable {
     var title: String
     var minutes: Int?
     var summary: String?
+    var studentLine: String?       // engine v2: a few words for the student, shown on the title page
 }
 
 // STEP: FRONT and STEP: PART n replies.

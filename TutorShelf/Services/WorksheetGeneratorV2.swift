@@ -53,7 +53,7 @@ enum WorksheetGeneratorV2 {
         progress("Laying out the pages…")
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
                                                        certificate: plan.certificate,
-                                                       cover: cover(for: plan),
+                                                       cover: cover(for: plan, level: student.level),
                                                        metrics: metrics(for: student, plan: plan))
 
         #if DEBUG
@@ -177,10 +177,16 @@ enum WorksheetGeneratorV2 {
     }
 
     // The title page, from the approved plan.
-    static func cover(for plan: PackPlan) -> CoverInfo {
+    // Under each part: the plan's short line for the student. Without one (older plans), Primary
+    // and Intermediate students get just the titles, since the tutor's summary is too wordy for
+    // them; Secondary students get the summary.
+    static func cover(for plan: PackPlan, level: String = "Intermediate") -> CoverInfo {
         let label = plan.partLabel ?? "Part"
         let parts = plan.parts.enumerated().map { index, part in
-            CoverInfo.Part(label: "\(label) \(index + 1)", title: partTitle(part.title), minutes: part.minutes, summary: part.summary)
+            let line = part.studentLine?.trimmingCharacters(in: .whitespaces)
+            let summary = (line?.isEmpty == false) ? line : (level == "Secondary" ? part.summary : nil)
+            return CoverInfo.Part(label: "\(label) \(index + 1)", title: partTitle(part.title), minutes: part.minutes,
+                                  summary: summary)
         }
         let building = plan.buildingOn?.trimmingCharacters(in: .whitespacesAndNewlines)
         return CoverInfo(title: plan.title, subtitle: plan.subtitle, parts: parts,
