@@ -135,8 +135,9 @@ nonisolated enum BlockRenderer {
             return "<div class=\"namedate\"><b>Name</b><span class=\"line wide\"></span><b>Date</b><span class=\"line\"></span></div>"
 
         case .lesson(let lesson):
-            let example = lesson.example.map { "<p class=\"ex\"><b>Example:</b> \(escape($0))</p>" } ?? ""
-            return "<div class=\"lesson\"><div class=\"label\">Quick lesson</div><p>\(escape(lesson.text))</p>\(example)</div>"
+            // Line breaks are kept, so numbered steps ("1. …\n2. …") print one per line.
+            let example = lesson.example.map { "<p class=\"ex\"><b>Example:</b> \(lines($0))</p>" } ?? ""
+            return "<div class=\"lesson\"><div class=\"label\">Quick lesson</div><p>\(lines(lesson.text))</p>\(example)</div>"
 
         case .sectionBar(let heading, let instructions, let tone):
             let instr = instructions.map { "<p class=\"instr\">\(escape($0))</p>" } ?? ""
@@ -423,6 +424,11 @@ nonisolated enum BlockRenderer {
 
     static func px(_ value: Double) -> String {
         value == value.rounded() ? "\(Int(value))px" : "\(value)px"
+    }
+
+    // Escaped text with its line breaks kept.
+    static func lines(_ text: String) -> String {
+        escape(text.trimmingCharacters(in: .whitespacesAndNewlines)).replacingOccurrences(of: "\n", with: "<br>")
     }
 
     static func escape(_ text: String) -> String {
