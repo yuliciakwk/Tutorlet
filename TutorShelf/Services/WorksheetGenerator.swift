@@ -57,13 +57,21 @@ enum WorksheetGenerator {
     // MARK: - Step 1: the plan
 
     static func plan(student: Student, lesson: Lesson,
-                     previous: PackPlan? = nil, changes: String = "") async throws -> PackPlan {
+                     previous: PackPlan? = nil, changes: String = "",
+                     progress: (String) -> Void = { _ in }) async throws -> PackPlan {
+        // Make or refresh the design brief first; request() below reads it from the student.
+        let saved = student.designBrief
+        if saved == nil || (student.briefIsStale && saved?.editedByTutor != true) {
+            progress("Working out the style…")
+        }
+        _ = await DesignBriefMaker.current(for: student)
+        progress("Planning the lesson…")
         var prompt = "STEP: PLAN\n\n" + (try request(student: student, lesson: lesson))
         if let previous, !changes.isEmpty {
             prompt += "\n\nPREVIOUS PLAN:\n\(json(previous))\n\nTUTOR'S CHANGES: \(changes)"
         }
         let reply = try await ClaudeClient.ask(system: try resource("system-prompt", "txt"),
-                                               prompt: prompt, maxTokens: 3000, timeout: 120)
+                                               prompt: prompt, maxTokens: 3000, timeout: 120, label: "plan")
         return try decode(PackPlan.self, from: reply, step: "plan")
     }
 
@@ -79,17 +87,18 @@ enum WorksheetGenerator {
         // Request 0 is the cover and certificate; 1…N are the parts.
         let total = plan.parts.count + 1
         var replies: [Int: String] = [:]
+        let packStarted = ContinuousClock.now
         progress("Writing the pages… 0 of \(total) done")
 
         try await withThrowingTaskGroup(of: (Int, String).self) { group in
             group.addTask {
                 (0, try await ClaudeClient.ask(system: system, prompt: "STEP: FRONT\n\n" + context,
-                                               maxTokens: 16000, timeout: 240))
+                                               maxTokens: 16000, timeout: 240, label: "cover"))
             }
             for number in 1...plan.parts.count {
                 group.addTask {
                     (number, try await ClaudeClient.ask(system: system, prompt: "STEP: PART \(number)\n\n" + context,
-                                                        maxTokens: 16000, timeout: 240))
+                                                        maxTokens: 16000, timeout: 240, label: "part \(number)"))
                 }
             }
             for try await (index, reply) in group {
@@ -97,12 +106,16 @@ enum WorksheetGenerator {
                 progress("Writing the pages… \(replies.count) of \(total) done")
             }
         }
+        #if DEBUG
+        print("⏱ all pages written: \(Stopwatch.seconds(since: packStarted))")
+        #endif
 
         // If a reply can't be read, ask for that one piece again before giving up.
         func read<T: Decodable>(_ type: T.Type, index: Int, step: String, prompt: String) async throws -> T {
             if let value = try? decode(T.self, from: replies[index] ?? "", step: step) { return value }
             progress("Rewriting \(step)…")
-            let again = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 16000, timeout: 240)
+            let again = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 16000, timeout: 240,
+                                                   label: "rewrite \(step)")
             return try decode(T.self, from: again, step: step)
         }
 
@@ -117,51 +130,99 @@ enum WorksheetGenerator {
         var pages = [front.cover] + partPages.flatMap(\.pages)
         if let certificate = front.certificate, !certificate.isEmpty { pages.append(certificate) }
         var pack = GeneratedPack(plan: plan, pages: pages, answers: partPages.map { $0.answers ?? [] })
+        if let brief = student.designBrief {
+            pack.plan.palette = tone(pack.plan.palette, colors: brief.colorLevel)
+        }
 
         // Lay out, fix pages that run long (up to twice), then print.
         progress("Checking every page fits…")
+        let checkStarted = ContinuousClock.now
         let renderer = WorksheetRenderer()
         try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style))
-        for _ in 1...2 {
+        // Round 1 trims pages that run long and fills pages with a big gap; round 2 only trims.
+        for round in 1...2 {
             let answerKeyPage = pack.pages.count          // the app's own page, never sent back
-            let tooTall = try await renderer.overflowingPages().filter { $0 < answerKeyPage }
-            if tooTall.isEmpty { break }
-            progress("Tidying \(tooTall.count) page\(tooTall.count == 1 ? "" : "s") that ran long…")
-            pack = try await shorten(pages: tooTall, in: pack, style: style)
+            let sizes = try await renderer.measurePages()
+            var tooTall: [Int: Double] = [:]
+            var tooShort: [Int: Double] = [:]
+            for (index, size) in sizes.enumerated() where index < answerKeyPage {
+                if size.lowest > 796 {
+                    tooTall[index] = size.lowest
+                } else if round == 1, size.emptySpace > 120 {
+                    tooShort[index] = size.emptySpace
+                }
+            }
+            if tooTall.isEmpty && tooShort.isEmpty { break }
+            let count = tooTall.count + tooShort.count
+            progress("Tidying \(count) page\(count == 1 ? "" : "s") so they fit nicely…")
+            pack = try await fix(tooTall: tooTall, tooShort: tooShort, in: pack, style: style)
             try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style))
         }
 
+        // If the answer key runs long, spread it over more pages (up to 3).
+        var keyPages = 1
+        while keyPages < 3,
+              try await renderer.overflowingPages().contains(where: { $0 >= pack.pages.count }) {
+            keyPages += 1
+            try await renderer.load(html: WorksheetHTML.build(pack: pack, style: style, keyPages: keyPages))
+        }
+
+        #if DEBUG
+        print("⏱ fit check and fixes: \(Stopwatch.seconds(since: checkStarted))")
+        #endif
         progress("Making the PDF…")
-        let pdf = try await renderer.makePDF(pageCount: pack.pages.count + 1)   // + answer key
+        let pdf = try await renderer.makePDF(pageCount: pack.pages.count + keyPages)   // + answer key pages
+        #if DEBUG
+        print("⏱ whole pack: \(Stopwatch.seconds(since: packStarted))")
+        #endif
         return (pack, pdf)
     }
 
-    // Sends each page that was too tall back on its own, all at the same time, and swaps in
-    // the shorter versions. If a fix fails, the original page is kept rather than losing the pack.
-    static func shorten(pages: [Int], in pack: GeneratedPack, style: String) async throws -> GeneratedPack {
+    // Sends each page that doesn't fit nicely back on its own, all at the same time, with the
+    // exact measurement, and swaps in the fixed versions. If a fix fails, the original page is kept.
+    // Fills never add questions, so the answer key always still matches.
+    static func fix(tooTall: [Int: Double], tooShort: [Int: Double],
+                    in pack: GeneratedPack, style: String) async throws -> GeneratedPack {
         let system = try resource("system-prompt", "txt")
         let classList = try classes(for: style)
 
+        var jobs: [(index: Int, instruction: String, label: String)] = []
+        for (index, height) in tooTall {
+            let over = Int(height) - 780
+            jobs.append((index, """
+            This page is \(Int(height))px tall but must end by 780px, so trim about \(over)px. \
+            Trim only that much, in this order: make work boxes, drawing boxes and writing lines shorter, \
+            tighten wording, shrink passages. Keep every question if you can; drop the last question \
+            only if nothing else is enough. Keep the same answers.
+            """, "page fix \(index + 1)"))
+        }
+        for (index, gap) in tooShort {
+            jobs.append((index, """
+            This page has about \(Int(gap))px of empty space at the bottom. Fill most of it \
+            (leave about 30px) without going past 780px. Do NOT add new questions: make the existing \
+            work boxes, drawing boxes and answer areas taller (height on .work, .box-tall or .lines), \
+            add .lines for "explain your thinking" under problems, or add a short .tipbox.
+            """, "page fill \(index + 1)"))
+        }
+
         var replies: [Int: String] = [:]
         await withTaskGroup(of: (Int, String?).self) { group in
-            for index in pages {
-                let page = pack.pages[index]
+            for job in jobs {
                 let prompt = """
                 STYLE: \(style)
                 CLASSES:
                 \(classList)
 
-                This page is taller than 792px, so it won't fit on paper. Rewrite it so it fits: \
-                keep the same questions where you can and shorten boxes, lines or passages, or drop \
-                the last question if you must. Keep the same answers.
+                \(job.instruction)
 
-                \(page)
+                \(pack.pages[job.index])
 
                 Reply with only this JSON: {"pages": ["<section class=\\"page\\">…</section>"]}
                 """
                 group.addTask {
-                    (index, try? await ClaudeClient.ask(system: system, prompt: prompt,
-                                                        maxTokens: 6000, timeout: 180))
+                    (job.index, try? await ClaudeClient.ask(system: system, prompt: prompt,
+                                                            maxTokens: 6000, timeout: 180,
+                                                            label: job.label))
                 }
             }
             for await (index, reply) in group {
@@ -218,6 +279,7 @@ enum WorksheetGenerator {
 
         STUDENT (no name is shared)
         Grade: \(student.grade)    Level: \(student.level)
+        Challenge: \(student.challenge) (\(student.challengeMeaning))
         Subject: \(subject)
         Strengths: \(student.strengths)
         Focus areas: \(student.focusAreas)
@@ -235,8 +297,38 @@ enum WorksheetGenerator {
 
         RECENT LESSON NOTES (newest first)
         \(notes.isEmpty ? "No lessons yet." : notes.joined(separator: "\n"))
+
+        WORKSHEET FEEDBACK FROM THE TUTOR (newest first)
+        \(student.feedbackSummary)
+
+        DESIGN BRIEF (how this student's pages should look and feel)
+        \(briefText(student.designBrief))
         """
         return scrub(text, name: student.name)
+    }
+
+    // Calm: one colour for everything. A few: two colours, alternating. Bright: the AI's palette as is.
+    static func tone(_ palette: [String: String]?, colors: String) -> [String: String]? {
+        guard var palette, colors != "bright" else { return palette }
+        let main = palette["--accent"] ?? palette["--c1"] ?? palette["--band"]
+        guard let main else { return palette }
+        let second = palette["--c2"] ?? main
+        let slots = ["--c1", "--c2", "--c3", "--c4", "--c5"]
+        for (index, slot) in slots.enumerated() {
+            palette[slot] = (colors == "balanced" && index % 2 == 1) ? second : main
+        }
+        palette["--band"] = main
+        return palette
+    }
+
+    // The brief as plain lines for the prompt.
+    static func briefText(_ brief: DesignBrief?) -> String {
+        guard let brief else { return "None yet: decide from the profile." }
+        return """
+        Playfulness: \(brief.playfulness)/5    Theme: \(brief.theme ?? "none")    Reward ending: \(brief.reward)
+        Visuals: \(brief.visuals)    Colours: \(brief.colorLevel)    Tone: \(brief.tone)
+        Why: \(brief.rationale)
+        """
     }
 
     // Replaces the student's name (full or first) if a tutor typed it into a note.

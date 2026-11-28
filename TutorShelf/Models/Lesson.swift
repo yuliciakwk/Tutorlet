@@ -12,6 +12,9 @@ class Lesson {
     var roadmapTopic: Topic?
     var isPlanned: Bool = false
     var focus: String = ""
+    var packDifficulty: String = ""     // worksheet feedback: "Too easy", "Just right" or "Too hard"
+    var styleReaction: String = ""      // "Liked it", "It was fine" or "Didn't like it"
+    var nextTimeNote: String = ""       // private, for the AI only: "ninjas are getting old"
     
     @Relationship(deleteRule: .nullify, inverse: \Worksheet.lesson)
     var worksheets: [Worksheet] = []

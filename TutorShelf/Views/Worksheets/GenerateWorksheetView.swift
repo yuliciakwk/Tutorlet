@@ -23,7 +23,7 @@ struct GenerateWorksheetView: View {
         NavigationStack {
             Group {
                 switch stage {
-                case .planning: waiting("Planning the lesson…", hint: "About 15 seconds")
+                case .planning: waiting(status.isEmpty ? "Planning the lesson…" : status, hint: "Usually 10–20 seconds")
                 case .plan: planCard
                 case .writing: waiting(status, hint: "Usually about a minute. Each part is written at the same time.")
                 case .preview: previewScreen
@@ -76,6 +76,12 @@ struct GenerateWorksheetView: View {
                             get: { student.worksheetStyle },
                             set: { newStyle in
                                 student.worksheetStyle = newStyle
+                                // Picking a style by hand is a tutor edit, so the brief keeps it.
+                                if var brief = student.designBrief {
+                                    brief.skin = newStyle.lowercased()
+                                    brief.editedByTutor = true
+                                    student.designBrief = brief
+                                }
                                 Task { await makePlan() }      // a new style needs a new plan
                             })) {
                             ForEach(styles, id: \.self) { Text($0) }
@@ -218,9 +224,12 @@ struct GenerateWorksheetView: View {
     func makePlan(changing previous: PackPlan? = nil) async {
         guard let student = lesson.student else { return }
         stage = .planning
+        status = ""
         do {
             plan = try await WorksheetGenerator.plan(student: student, lesson: lesson,
-                                                     previous: previous, changes: changes)
+                                                     previous: previous, changes: changes) { message in
+                status = message
+            }
             changes = ""
             stage = .plan
         } catch {

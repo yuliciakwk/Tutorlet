@@ -29,7 +29,7 @@ body{font-size:11px;line-height:1.35}
 .marks{font-size:8.5px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:3px;padding:1px 6px;height:fit-content;white-space:nowrap}
 .parts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:6px 0 12px 24px;font-size:11px}
 .parts .p span{color:var(--muted);margin-right:4px}
-.work{border:1px dashed #BDB9C9;border-radius:4px;height:54px;margin-top:4px}
+.work{border:1px dashed #BDB9C9;border-radius:4px;min-height:54px;margin-top:4px;padding:6px 10px}
 .answer{display:flex;align-items:flex-end;gap:6px;font-size:10px;font-weight:600;margin:6px 0 12px 24px}
 .answer span{flex:1;max-width:180px;border-bottom:1px solid var(--ink);height:12px}
 .wrong{margin:6px 0 4px 24px;background:#FAFAFC;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;line-height:1.7}
@@ -40,10 +40,11 @@ body{font-size:11px;line-height:1.35}
 .plan-table{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:4px}
 .plan-table th{text-align:left;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;border-bottom:1.5px solid var(--ink);padding:5px 6px}
 .plan-table td{border-bottom:1px solid var(--rule);padding:8px 6px;vertical-align:top}
-.plan-table td:first-child{font-weight:700;color:var(--ink);width:30%}
+.plan-table{margin-bottom:16px}
+.plan-table td:first-child{font-weight:700;color:var(--ink);width:1%;white-space:nowrap;padding-right:14px}
 .plan-table td:first-child *{display:inline;font:inherit;color:inherit;margin:0}
 .plan-table td:empty::before{content:"";display:inline-block;width:30px;height:12px;border-bottom:1px solid var(--ink)}
-.plan-table td:last-child{text-align:right;white-space:nowrap;color:var(--muted)}
+.plan-table td:last-child{white-space:nowrap;color:var(--muted)}
 .plan-table b{font-weight:700}
 h3{font-family:var(--serif);font-size:15px;font-weight:400;margin:18px 0 6px}
 .criteria{list-style:none;font-size:10.5px}
@@ -59,3 +60,6 @@ h3{font-family:var(--serif);font-size:15px;font-weight:400;margin:18px 0 6px}
 .akey{padding:0;display:flex;flex-direction:column;flex:1}
 .akey h4{font-family:var(--serif);font-size:13px;font-weight:400;margin-top:12px;color:var(--accent)}
 .akey ol{list-style:none;padding-left:0;font-size:10.5px;line-height:1.75;columns:2;column-gap:30px}
+
+/* Diagrams the AI draws (e.g. an atom): readable size, centred */
+.page svg[viewBox]{display:block;width:200px !important;height:auto !important;max-width:100%;margin:8px auto}

@@ -1,33 +1,43 @@
 import SwiftUI
 import SwiftData
 
+// The full-screen version, kept for anywhere that pushes it on its own.
 struct SubjectsView: View {
     let student: Student
-    @State private var showingAddTrack = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if student.tracks.isEmpty {
-                    Text("Add a subject to build its roadmap.")
-                        .font(.rounded(.subheadline, .medium))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                ForEach(student.tracks) { track in
-                    TrackCard(track: track)
-                }
-                Button {
-                    showingAddTrack = true
-                } label: {
-                    Text("Add subject").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-            .padding(20)
+            RoadmapList(student: student)
+                .padding(20)
         }
         .background(Theme.background)
         .foregroundStyle(Theme.ink)
         .navigationTitle("Roadmap")
+    }
+}
+
+// The roadmap cards with no scroll view or title, so the student page can show them in a tab.
+struct RoadmapList: View {
+    let student: Student
+    @State private var showingAddTrack = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if student.tracks.isEmpty {
+                Text("Add a subject to build its roadmap.")
+                    .font(.rounded(.subheadline, .medium))
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            ForEach(student.tracks) { track in
+                TrackCard(track: track)
+            }
+            Button {
+                showingAddTrack = true
+            } label: {
+                Text("Add subject").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+        }
         .sheet(isPresented: $showingAddTrack) {
             AddTrackView(student: student)
         }
@@ -167,6 +177,7 @@ struct TrackCard: View {
 
         let prompt = """
         Grade: \(student.grade)
+        Challenge: \(student.challenge) (\(student.challengeMeaning))
         Subject: \(track.name) (\(track.kind))
         Goal: \(track.goal.isEmpty ? "none given" : track.goal)
         Student's strengths: \(student.strengths)
@@ -177,6 +188,8 @@ struct TrackCard: View {
         Write a roadmap of \(count) topics for \(track.name) only.
         - Every topic must belong to \(track.name). Strengths and focus areas may mention other subjects; ignore anything that isn't \(track.name).
         - For a curriculum, follow the BC curriculum for this grade and cover the rest of the school year.
+        - For Grade 11 or 12, follow the BC senior course for this subject (for example Chemistry 11, Pre-Calculus 12) and cover its real units in course order. Don't spend topics re-teaching earlier grades; review belongs in the "Review: …" checkpoints.
+        - Match the challenge level: for "Building up", break hard units into smaller steps and add a short prerequisite review before them; for "On level", keep to the grade's pace; for "Stretch", move faster and add extension topics beyond the grade, with exam-style practice. For Grade 11 or 12, every challenge level still covers the full senior course.
         - For a goal, list the steps needed to reach the goal, and nothing beyond it.
         - Put them in teaching order: each topic builds on the ones before it, starting where the kept topics leave off.
         - Give extra attention to the focus areas that belong to \(track.name).
@@ -187,7 +200,7 @@ struct TrackCard: View {
         do {
             let text = try await ClaudeClient.ask(
                 system: "You are an experienced tutor planning lessons for one private student. Reply with only topic names, one per line, with no numbering, bullets or extra text. Keep each under 6 words.",
-                prompt: prompt
+                prompt: WorksheetGenerator.scrub(prompt, name: student.name)   // never send the name
             )
             let titles = text
                 .split(separator: "\n")

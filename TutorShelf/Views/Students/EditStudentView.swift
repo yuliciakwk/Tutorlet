@@ -58,6 +58,11 @@ struct EditStudentView: View {
                     Text("Intermediate (4–7)").tag("Intermediate")
                     Text("Secondary (8–12)").tag("Secondary")
                 }
+                Picker("Challenge", selection: $student.challenge) {
+                    Text("Building up").tag("Building up")
+                    Text("On level").tag("On level")
+                    Text("Stretch").tag("Stretch")
+                }
                 Picker("Style", selection: $student.worksheetStyle) {
                     Text("Classic").tag("Classic")
                     Text("Cozy").tag("Cozy")

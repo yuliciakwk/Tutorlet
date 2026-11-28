@@ -9,7 +9,7 @@ enum WorksheetHTML {
     static let pageHeight: CGFloat = 792
 
     @MainActor
-    static func build(pack: GeneratedPack, style: String) throws -> String {
+    static func build(pack: GeneratedPack, style: String, keyPages: Int = 1) throws -> String {
         let css = try WorksheetGenerator.resource(style, "css")
         let mascotData = Data(try WorksheetGenerator.resource("mascots", "json").utf8)
         let mascots = (try? JSONDecoder().decode([String: String].self, from: mascotData)) ?? [:]
@@ -36,34 +36,53 @@ enum WorksheetHTML {
         <meta name="viewport" content="width=612">
         <style>
         \(fonts)
+        /* Safety sizes: any star or heart icon the style doesn't size gets a sensible one. */
+        .stars svg, .hearts svg { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
+        svg { max-width: 100%; }
         \(css)
         /* Screen-only spacing off, so page N starts exactly at N x 792. */
         html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-text-size-adjust: 100%; }
         .page { margin: 0 !important; box-shadow: none !important; }
+        /* The score strip follows the last question; only the footer sits at the bottom,
+           so leftover space ends the page instead of opening a gap mid-page. */
+        .page .selfcheck { margin-top: 14px; }
+        .page .footer { margin-top: auto; }
         </style>
         </head>
         <body class="theme-\(style)" style="\(palette(pack.plan.palette))">
         \(symbols)
         \(pages)
-        \(answerKey(pack: pack, style: style))
+        \(answerKey(pack: pack, style: style, pages: keyPages))
         </body>
         </html>
         """
     }
 
-    // The app writes the answer key page itself, from each part's answers.
-    static func answerKey(pack: GeneratedPack, style: String) -> String {
+    // The app writes the answer key itself, from each part's answers.
+    // If it's too long for one page, the parts are split across `pages` pages.
+    static func answerKey(pack: GeneratedPack, style: String, pages: Int = 1) -> String {
         let label = pack.plan.partLabel ?? "Part"
         let sections = zip(pack.plan.parts, pack.answers).enumerated().map { index, item in
             let (part, answers) = item
             let items = answers.map { "<li>\(escape($0))</li>" }.joined()
             return "<h4>\(escape(label)) \(index + 1) · \(escape(part.title))</h4><ol>\(items)</ol>"
-        }.joined()
+        }
 
-        let heading = style == "classic"
-            ? "<h1 class=\"title\">Answer key</h1><p class=\"sub\">For the tutor · \(escape(pack.plan.title))</p><div class=\"rule\"></div>"
-            : "<h2>Answer key</h2><p class=\"for\">For the tutor · \(escape(pack.plan.title))</p>"
-        return "<section class=\"page c1\"><div class=\"akey\">\(heading)\(sections)</div></section>"
+        // Split the sections into `pages` roughly equal groups.
+        let count = max(1, min(pages, sections.count))
+        let perPage = Int((Double(sections.count) / Double(count)).rounded(.up))
+        let groups = stride(from: 0, to: max(sections.count, 1), by: max(perPage, 1)).map {
+            sections[$0..<min($0 + perPage, sections.count)].joined()
+        }
+
+        return groups.enumerated().map { index, group in
+            let title = index == 0 ? "Answer key" : "Answer key (continued)"
+            let heading = style == "classic"
+                ? "<h1 class=\"title\">\(title)</h1><p class=\"sub\">For the tutor · \(escape(pack.plan.title))</p><div class=\"rule\"></div>"
+                : "<h2>\(title)</h2><p class=\"for\">For the tutor · \(escape(pack.plan.title))</p>"
+            // The spacer keeps a margin at the bottom; the fit check counts it, so text never touches the edge.
+            return "<section class=\"page c1\"><div class=\"akey\">\(heading)\(group)<div style=\"height:40px;flex-shrink:0\"></div></div></section>"
+        }.joined()
     }
 
     static func escape(_ text: String) -> String {
@@ -132,6 +151,42 @@ final class WorksheetRenderer: NSObject, WKNavigationDelegate {
     }
 
     // Page numbers (starting at 0) whose content goes past the bottom of the page.
+    // For each page: how far down its lowest element reaches, where its content ends
+    // (score strip included, footer and header band not), and where the footer starts.
+    // Only question pages (the ones with a score strip) get filled.
+    struct PageSize {
+        var lowest: Double
+        var content: Double
+        var stripTop: Double      // where the footer starts (the end of the usable space)
+        var hasStrip: Bool
+        var emptySpace: Double { hasStrip ? stripTop - content : 0 }
+    }
+
+    func measurePages() async throws -> [PageSize] {
+        let script = """
+        return [...document.querySelectorAll('section.page')].map(page => {
+          const top = page.getBoundingClientRect().top;
+          let lowest = 0, content = 0;
+          page.querySelectorAll('*').forEach(el => {
+            const box = el.getBoundingClientRect();
+            if (!box.height) return;
+            lowest = Math.max(lowest, box.bottom - top);
+            if (!el.closest('.footer, .band, .cover-band')) content = Math.max(content, box.bottom - top);
+          });
+          const strip = page.querySelector('.selfcheck');
+          const footer = page.querySelector('.footer');
+          const end = footer ? footer.getBoundingClientRect().top - top : 780;
+          return [lowest, content, end, strip ? 1 : 0];
+        });
+        """
+        let result = try await webView.callAsyncJavaScript(script, contentWorld: .page)
+        return ((result as? [Any]) ?? []).compactMap { row in
+            guard let values = row as? [NSNumber], values.count == 4 else { return nil }
+            return PageSize(lowest: values[0].doubleValue, content: values[1].doubleValue,
+                            stripTop: values[2].doubleValue, hasStrip: values[3].intValue == 1)
+        }
+    }
+
     func overflowingPages() async throws -> [Int] {
         let script = """
         return [...document.querySelectorAll('section.page')].map((page, i) => {
