@@ -55,12 +55,20 @@ struct EditBriefView: View {
             }
 
             Section("Pages") {
-                // Any combination: a pack can end with all three.
-                ForEach(DesignBrief.endingOptions, id: \.self) { ending in
-                    Toggle(BriefWords.ending(ending), isOn: Binding(
-                        get: { brief.endings.contains(ending) },
-                        set: { brief.setEnding(ending, on: $0) }
-                    ))
+                // One row, like the other choices; the menu lets you tick any combination
+                // and stays open while you do.
+                LabeledContent("Ending") {
+                    Menu {
+                        ForEach(DesignBrief.endingOptions, id: \.self) { ending in
+                            Toggle(BriefWords.ending(ending), isOn: Binding(
+                                get: { brief.endings.contains(ending) },
+                                set: { brief.setEnding(ending, on: $0) }
+                            ))
+                        }
+                    } label: {
+                        Text(BriefWords.endingsSummary(brief.endings))
+                    }
+                    .menuActionDismissBehavior(.disabled)
                 }
                 Picker("Text and pictures", selection: $brief.visuals) {
                     ForEach(DesignBrief.visualOptions, id: \.self) { option in

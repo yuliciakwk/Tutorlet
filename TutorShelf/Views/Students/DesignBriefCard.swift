@@ -114,13 +114,20 @@ enum BriefWords {
         return "Ends with " + names.dropLast().joined(separator: ", ") + " and " + last
     }
 
-    // A short label for each ending's switch in the brief editor.
+    // Each ending in the brief editor's Ending menu.
     static func ending(_ ending: String) -> String {
         switch ending {
-        case "certificate": "Certificate page"
-        case "bingo": "Bingo game (math)"
-        default: "Boss question"
+        case "certificate": "Ends with a certificate"
+        case "bingo": "Ends with bingo (math)"
+        default: "Ends with a boss question"
         }
+    }
+
+    // What the Ending row shows: "Certificate, Bingo, Boss" or "None".
+    static func endingsSummary(_ endings: [String]) -> String {
+        let names: [String: String] = ["certificate": "Certificate", "bingo": "Bingo", "boss": "Boss"]
+        let chosen = endings.compactMap { names[$0] }
+        return chosen.isEmpty ? "None" : chosen.joined(separator: ", ")
     }
 
     static func colors(_ level: String) -> String {
