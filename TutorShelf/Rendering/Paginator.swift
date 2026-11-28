@@ -468,8 +468,8 @@ nonisolated enum Paginator {
                 }
             }
 
-            // Every part that runs over more than one page gets its questions shared out evenly over
-            // those pages, so no page is nearly empty and every page is about as full as the others.
+            // Every part that runs over more than one page gets the page breaks that leave the
+            // smallest gaps, so no page is nearly empty or spread thin.
             // (Squeezed parts are already tight, so they're left as they are.)
             if partPages.count > 1, partPages.allSatisfy({ $0.scale == 1 }),
                let even = balance(built.blocks, partTitle: part.title, pages: partPages.count, metrics: metrics) {
@@ -600,25 +600,38 @@ nonisolated enum Paginator {
         return nil
     }
 
-    // Shares a part's blocks out evenly over `count` pages: finds the smallest page height that
-    // still fits everything on that many pages, and lays the part out at that height. Then fill()
-    // spreads each page's leftover space, which is now about the same on every page.
+    // Picks where a part's pages break. Greedy filling can leave one page full and the next
+    // nearly empty, so this tries every page height down to 40% and keeps the layout (with the
+    // same number of pages) whose emptiest page would need the smallest gaps between questions,
+    // once work boxes and writing have grown. nil when the part was laid out some other way.
     static func balance(_ blocks: [PageBlock], partTitle: String, pages count: Int,
                         metrics: BlockMetrics) -> [LaidOutPage]? {
         var best = paginate(blocks, partTitle: partTitle, metrics: metrics)
-        guard best.count == count else { return nil }     // laid out some other way (squeezed)
-        var low = 0.0, high = metrics.contentHeight
-        for _ in 0..<14 {
-            let room = (low + high) / 2
+        guard best.count == count else { return nil }     // squeezed
+        var bestCost = gapCost(best, metrics: metrics)
+        var room = metrics.contentHeight - 2
+        while room > metrics.contentHeight * 0.4 {
             let attempt = paginate(blocks, partTitle: partTitle, metrics: metrics, room: room)
-            if attempt.count <= count {
-                best = attempt
-                high = room
-            } else {
-                low = room
+            if attempt.count == count {
+                let cost = gapCost(attempt, metrics: metrics)
+                if cost < bestCost - 0.5 {
+                    best = attempt
+                    bestCost = cost
+                }
             }
+            room -= 2
         }
         return best
+    }
+
+    // The biggest gap fill() would have to put between questions on any of these pages.
+    static func gapCost(_ pages: [LaidOutPage], metrics: BlockMetrics) -> Double {
+        pages.map { page in
+            let growth = page.blocks.reduce(0.0) { $0 + max(0, metrics.growRoom($1.kind) - $1.stretch) }
+            let spare = max(0, metrics.contentHeight - metrics.bottomAir - page.usedHeight - growth)
+            let spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+            return spots > 0 ? spare / spots : spare
+        }.max() ?? 0
     }
 
     // Uses up a page's empty space: first taller work boxes and extra writing lines,
