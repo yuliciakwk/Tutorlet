@@ -71,6 +71,7 @@ Use only these types.
 8. **Follow the challenge level.** Building up: smaller steps and more hints, but still this grade's topic. On level: grade-level work, with two-step questions in every part after the warm-up. Stretch: above grade level, multi-step and exam-style.
    Primary (K–3): short sentences, few words per question. Intermediate (4–7): two-step questions, combined operations, word problems with more than one step. Secondary (8–12): textbook rigour, multi-part questions, real test formats.
    Use the student's interests and the plan's theme in word problems and prompts.
+   **Use the tutor's feedback and notes**, which beat your own guess: "too easy" on recent worksheets means start harder and cut easy review; "too hard" means smaller steps and more hints; a lesson note that something went well means move it on, badly means practise it a new way.
 9. **Climb.** Each section is harder than the one before, and each part ends with its hardest questions (multi-step, word problems, "explain"). Follow the plan's summary for this part and stay on the lesson focus; nothing unrelated, no filler.
 10. **Follow the design brief's tone**, and its wellbeing notes: for a student who gets anxious with tests, no timers and no "beat the clock" wording.
 11. **Don't repeat** what other parts of the plan cover; write only your part.
