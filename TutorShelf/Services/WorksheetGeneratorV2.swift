@@ -41,10 +41,18 @@ enum WorksheetGeneratorV2 {
         }
         // Bingo is for math only, whatever the reply asked for.
         let mathLesson = isMath(student: student, lesson: lesson)
-        let parts = plan.parts.indices.compactMap { written[$0] }.map { part -> PartContent in
+        var parts = plan.parts.indices.compactMap { written[$0] }.map { part -> PartContent in
             var part = part
             if !mathLesson || part.isDesigned { part.bingo = false }
             return part
+        }
+        var packMetrics = metrics(for: student, plan: plan)
+        packMetrics.style.scratchLabel = mathLesson ? "Working space" : "Notes"
+
+        // Designed parts whose last page is under-filled get more questions before anything else.
+        if designed {
+            parts = await topUp(parts, plan: plan, system: system, context: context,
+                                metrics: packMetrics, progress: progress)
         }
         #if DEBUG
         print("⏱ v2 content: \(Stopwatch.seconds(since: packStarted))")
@@ -57,7 +65,7 @@ enum WorksheetGeneratorV2 {
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
                                                        certificate: plan.certificate,
                                                        cover: cover(for: plan, level: student.level, gradeLine: gradeLine(student: student, lesson: lesson)),
-                                                       metrics: metrics(for: student, plan: plan))
+                                                       metrics: packMetrics)
 
         #if DEBUG
         // Per part: what was asked for and what came back, to see where extra pages come from.
@@ -176,6 +184,70 @@ enum WorksheetGeneratorV2 {
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
     }
 
+    // MARK: - Top-up for designed parts
+
+    // Measures each designed part as laid out. A part whose last page is more than 30% empty
+    // gets one follow-up request for more activities in the same style, to fill that gap.
+    // If a top-up fails, the part is kept as it was.
+    static func topUp(_ parts: [PartContent], plan: PackPlan, system: String, context: String,
+                      metrics base: BlockMetrics, progress: @escaping (String) -> Void) async -> [PartContent] {
+        guard parts.contains(where: \.isDesigned),
+              let css = try? BlockRenderer.stylesheet() + "\n" + parts.compactMap(\.css).joined(separator: "\n"),
+              let metrics = try? await BlockMeasurer().measure(parts, metrics: base, css: css) else { return parts }
+        var gaps: [Int: Double] = [:]
+        for (index, part) in parts.enumerated() where part.isDesigned {
+            let blocks = Paginator.blocks(for: part, number: index + 1, metrics: metrics).blocks
+            guard let last = Paginator.paginate(blocks, partTitle: part.title, metrics: metrics).last else { continue }
+            let empty = metrics.contentHeight - last.usedHeight
+            if empty > metrics.contentHeight * 0.3 { gaps[index] = empty }
+        }
+        guard !gaps.isEmpty else { return parts }
+        progress("Adding more questions so every page is full…")
+        var result = parts
+        await withTaskGroup(of: (Int, PartContent?).self) { group in
+            for (index, empty) in gaps {
+                let part = parts[index]
+                group.addTask {
+                    (index, await moreContent(for: part, index: index, empty: empty, plan: plan, system: system, context: context))
+                }
+            }
+            for await (index, more) in group {
+                if let more { result[index] = more }
+            }
+        }
+        return result
+    }
+
+    static func moreContent(for part: PartContent, index: Int, empty: Double, plan: PackPlan,
+                            system: String, context: String) async -> PartContent? {
+        let next = ((part.answers ?? []).map(\.n).max() ?? 0) + 1
+        let existing = (part.designed ?? []).map(\.html).joined(separator: "\n")
+        let prompt = """
+        TOP UP PART \(index + 1) OF \(plan.parts.count): \(part.title)
+        You already designed this part (its blocks are below), but its last page still has about \(Int(empty))px of empty space.
+        Design MORE blocks to fill about \(Int(empty * 0.9))px: new activities in the same style, colours and theme, on this part's topic, harder towards the end. Number the new questions from \(next).
+        Reply with ONE JSON object and nothing else: { "blocks": [ … ], "answers": [ … ] }
+
+        THE BLOCKS YOU ALREADY DESIGNED:
+        \(existing)
+
+        \(context)
+        """
+        let label = "v2 part \(index + 1) top-up"
+        guard let reply = try? await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 8000, timeout: 240, label: label),
+              let more = try? WorksheetGenerator.decode(DesignedTopUp.self, from: reply, step: label),
+              !more.blocks.isEmpty else {
+            #if DEBUG
+            print("⚠️ \(label): no extra blocks, keeping the part as it was")
+            #endif
+            return nil
+        }
+        var part = part
+        part.designed = (part.designed ?? []) + more.blocks
+        part.answers = (part.answers ?? []) + more.answers
+        return part
+    }
+
     // "Level 1: Learn the Moves" → "Learn the Moves". The app adds "Level 2 ·" itself, so a
     // number in the plan's title would show twice (and can be off by one).
     static func partTitle(_ title: String) -> String {
@@ -260,6 +332,7 @@ enum WorksheetGeneratorV2 {
         let studentNeeds = Self.needs(for: student)
         metrics.apply(studentNeeds)
         metrics.style.timed = (plan.timed ?? false) && !studentNeeds.anxious
+        metrics.style.scratchLabel = student.subjects.lowercased().contains("math") ? "Working space" : "Notes"
         metrics.style.showScore = !studentNeeds.anxious
         return metrics
     }
@@ -297,5 +370,19 @@ enum WorksheetGeneratorV2 {
         let details = full.range(of: "STUDENT (no name is shared)").map { String(full[$0.lowerBound...]) } ?? full
         return details + Self.needs(for: student).requestLines
             + "\n\nTHE WHOLE PLAN (write only your part):\n" + WorksheetGenerator.json(plan)
+    }
+}
+
+// The reply to a top-up request: more blocks and their answers.
+nonisolated struct DesignedTopUp: Decodable {
+    var blocks: [DesignedBlock]
+    var answers: [DesignedAnswer]
+
+    nonisolated enum CodingKeys: String, CodingKey { case blocks, answers }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        blocks = (try? c.decode([DesignedBlock].self, forKey: .blocks)) ?? []
+        answers = (try? c.decode([DesignedAnswer].self, forKey: .answers)) ?? []
     }
 }

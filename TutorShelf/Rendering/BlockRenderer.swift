@@ -232,7 +232,7 @@ nonisolated enum BlockRenderer {
             return "<div class=\"wsums\">\(cards)</div>"
 
         case .scratch(let height):
-            return "<div class=\"scratch\" style=\"height:\(px(height.rounded(.down)))\"><span>Working space</span></div>"
+            return "<div class=\"scratch\" style=\"height:\(px(height.rounded(.down)))\"><span>\(escape(metrics.style.scratchLabel))</span></div>"
 
         case .certificate(let title, let packTitle, let tutor):
             return certificateHTML(title: title, packTitle: packTitle, tutor: tutor, metrics: metrics)

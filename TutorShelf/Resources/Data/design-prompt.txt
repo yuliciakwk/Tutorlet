@@ -31,7 +31,12 @@ Reply with ONE JSON object and nothing else (no markdown fences, no text before 
 ### The page
 
 - Content width is 556px. A page holds about 700px of content; the first page of a part has about 610px (the band and name line take the rest).
-- "Pages" in the request is how many printed pages this part should fill. Design enough to fill them (about 600–650px of blocks per page, before growing spaces). Mark at least one growing space per page so the app can fill the last gap usefully.
+- FILL EVERY PAGE (strict). "Pages" in the request is how many printed pages this part must fill. Budget: about 610px of blocks on the first page and 700px on each later page, so a 2-page part needs about 1,300px. Add up your blocks with these rough heights (Primary sizes are about 20% bigger):
+  - a section bar: 40px · a quick lesson card: 130–180px · one question with an answer box on one line: 45px
+  - a row of 2–3 small cards (a question, a picture or chips, an answer box each): 140–190px
+  - a picture card or a passage: 150–250px · writing: about 32px per line plus the prompt · a drawing or work box: its height plus the prompt
+  If your total is short, add another activity, a challenge card or more questions in the same style until it reaches at least 95% of the budget. A part that leaves big empty space is a failure: the app will ask you for more.
+- Mark the spaces that can grow (writing lines, work and drawing boxes) so the app can use the last few pixels on each page usefully.
 - Sizes come from the student's level as CSS variables: var(--fs) body text, var(--fs-s) small text, var(--fs-head) headings, var(--box-h) answer box height, var(--write-line) writing line height. Use them so young students get bigger text. Never set text smaller than 9px.
 - Colours: var(--accent), var(--band), and four slots: put class c1, c2, c3 or c4 on any element and everything inside uses var(--c). Give each section its own slot and carry it through its bar, cards, boxes, chips and numbers. Use var(--ink) for text and var(--muted) for hints.
 - Fonts: the page font is already set. For a serif heading in classic style use font-family: var(--head-font).
