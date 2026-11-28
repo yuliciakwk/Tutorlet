@@ -233,7 +233,10 @@ nonisolated enum BlockRenderer {
                 + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div></div>"
         case .round(let x):
             return "<div class=\"row\"><p>\(escape(x.prompt))</p><span class=\"abox\"></span></div>"
-        case .arithmetic, .decimal, .fraction, .fractionOf, .tip:
+        case .decimal(let x):
+            guard let prompt = x.prompt else { return "" }     // without places it's in a row of sums
+            return "<div class=\"row\"><p>\(escape(prompt))</p><span class=\"abox\"></span></div>"
+        case .arithmetic, .fraction, .fractionOf, .tip:
             return ""                 // these have their own blocks (rows of sums, tips)
         }
     }
@@ -311,7 +314,37 @@ nonisolated enum BlockRenderer {
     }
 
     static func keyCell(_ answer: KeyAnswer) -> String {
-        "<div class=\"ka\"><span class=\"n\">\(answer.number).</span><span class=\"kv\">\(escape(answer.answer))</span></div>"
+        "<div class=\"ka\"><span class=\"n\">\(answer.number).</span><span class=\"kv\">\(repeatBars(escape(answer.answer)))</span></div>"
+    }
+
+    // Repeating digits ("0.3̅", written with a combining overline after each digit) become
+    // 0.<span class="rep">3</span>, drawn with a real overline: some fonts put the combining
+    // mark slightly off its digit.
+    static func repeatBars(_ html: String) -> String {
+        let bar: Unicode.Scalar = "\u{0305}"
+        let scalars = Array(html.unicodeScalars)
+        var out = String.UnicodeScalarView()
+        var run = String.UnicodeScalarView()
+        func closeRun() {
+            guard !run.isEmpty else { return }
+            out.append(contentsOf: "<span class=\"rep\">".unicodeScalars)
+            out.append(contentsOf: run)
+            out.append(contentsOf: "</span>".unicodeScalars)
+            run = String.UnicodeScalarView()
+        }
+        var index = 0
+        while index < scalars.count {
+            if index + 1 < scalars.count, scalars[index + 1] == bar {
+                run.append(scalars[index])
+                index += 2
+            } else {
+                closeRun()
+                out.append(scalars[index])
+                index += 1
+            }
+        }
+        closeRun()
+        return String(out)
     }
 
     // A key answer measured alone in a key row, so it gets the column's width.

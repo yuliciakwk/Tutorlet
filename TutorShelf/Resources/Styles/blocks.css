@@ -138,6 +138,7 @@ h1, h2, p, b { font-size: inherit; }
 .krow { display: grid; grid-template-columns: repeat(var(--key-cols), 1fr); column-gap: 16px; }
 .ka { display: flex; }
 .kv { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rep { text-decoration: overline; }   /* repeating digits, like 0.3̅ */
 
 /* ---------- Pictures: number line, ten-frame, bar model ---------- */
 

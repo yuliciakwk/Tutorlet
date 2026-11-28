@@ -159,6 +159,16 @@ nonisolated struct DecimalSum: Equatable {
     var op: MathOp
     var a: Decimal
     var b: Decimal
+    var places: Int? = nil     // "to 2 decimal places": asked in the question, answer rounded to match
+
+    // With places, the question is written out ("Work out 1 ÷ 3 to 2 decimal places.") and gets
+    // its own row; without, it sits in a row of sums ("1 ÷ 3 =").
+    var prompt: String? {
+        guard let places else { return nil }
+        let to = places == 0 ? "the nearest whole number"
+            : places == 1 ? "1 decimal place" : "\(places) decimal places"
+        return "Work out \(MathEngine.expression(self)) to \(to)."
+    }
 }
 
 // A fraction as written: "3/4", "1 1/2" (mixed) or "2". Kept as written for the question;
@@ -282,7 +292,7 @@ nonisolated extension ContentItem {
     nonisolated private enum Key: String, CodingKey {
         case type, op, a, b, layout, prompt, answer, options, text, work, lines
         case from, to, marks, start, jump, count, parts, unknown
-        case fraction, of, value, check
+        case fraction, of, value, check, places
     }
 
     // Throws for anything that can't be drawn or has no right answer.
@@ -424,8 +434,10 @@ nonisolated extension ContentItem {
             guard let op = MathOp(symbol: try c.decode(String.self, forKey: .op)) else {
                 throw ContentError.unusable("unknown sign")
             }
-            let item = DecimalSum(op: op, a: try c.decimal(.a), b: try c.decimal(.b))
-            // Too big, dividing by 0, or a division that doesn't end within 4 decimal places.
+            var places = try? c.decode(Int.self, forKey: .places)
+            if let given = places { places = min(max(given, 0), 4) }
+            let item = DecimalSum(op: op, a: try c.decimal(.a), b: try c.decimal(.b), places: places)
+            // Too big, dividing by 0, or a repeating answer with a very long repeat.
             guard MathEngine.solve(item) != nil else {
                 throw ContentError.unusable("no answer for \(MathEngine.expression(item))")
             }
@@ -524,6 +536,7 @@ nonisolated extension ContentItem {
             try c.encode(x.op.rawValue, forKey: .op)
             try c.encode("\(x.a)", forKey: .a)          // as text, so nothing is lost
             try c.encode("\(x.b)", forKey: .b)
+            try c.encodeIfPresent(x.places, forKey: .places)
         case .fraction(let x):
             try c.encode("fraction", forKey: .type)
             try c.encode(x.op.rawValue, forKey: .op)

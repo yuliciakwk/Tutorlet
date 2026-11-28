@@ -165,7 +165,8 @@ nonisolated enum EngineV2Check {
 
     // MARK: - M6: decimals, fractions, "fraction of", rounding and word-problem checks
 
-    // Two broken items on purpose: 1 ÷ 3 as a decimal never ends, and "1/0" isn't a fraction.
+    // One broken item on purpose: "1/0" isn't a fraction. 1 ÷ 3 and 1 ÷ 7 never end, so their
+    // answers show the repeating digits; with "places" the answer is rounded instead.
     static let m6JSON = """
     {
       "title": "Decimals and Fractions",
@@ -179,6 +180,10 @@ nonisolated enum EngineV2Check {
             { "type": "decimal", "op": "×", "a": 0.6, "b": 0.5 },
             { "type": "decimal", "op": "÷", "a": "7.5", "b": "2.5" },
             { "type": "decimal", "op": "÷", "a": "1", "b": "3" },
+            { "type": "decimal", "op": "÷", "a": "1", "b": "3", "places": 2 },
+            { "type": "decimal", "op": "÷", "a": "1", "b": "7" },
+            { "type": "decimal", "op": "÷", "a": "2", "b": "3", "places": 1 },
+            { "type": "decimal", "op": "÷", "a": "1", "b": "6" },
             { "type": "fraction", "op": "+", "a": "1/2", "b": "1/4" },
             { "type": "fraction", "op": "-", "a": "2/3", "b": "1/6" },
             { "type": "fraction", "op": "×", "a": "3/4", "b": "2/3" },
@@ -213,11 +218,15 @@ nonisolated enum EngineV2Check {
         }
         var checks = [EngineCheck(name: "M6 sample decodes", passed: true)]
         let items = part.sections.flatMap(\.items)
-        checks.append(EngineCheck(name: "M6: broken items skipped", passed: items.count == 17,
-                                  detail: "kept \(items.count) of 19, expected 17"))
+        checks.append(EngineCheck(name: "M6: broken items skipped", passed: items.count == 22,
+                                  detail: "kept \(items.count) of 23, expected 22"))
 
         // Worked out by hand, in order.
+        let bar = "\u{0305}"      // the repeat bar over a digit
         let expected = ["3.8", "2.45", "0.3", "3",
+                        "0.3\(bar) (about 0.33)", "0.33",
+                        "0.1\(bar)4\(bar)2\(bar)8\(bar)5\(bar)7\(bar) (about 0.14)", "0.7",
+                        "0.16\(bar) (about 0.17)",
                         "3/4", "1/2", "1/2", "2", "1 1/2",
                         "3", "6 2/3",
                         "4,700", "3.14", "3", "1,000",

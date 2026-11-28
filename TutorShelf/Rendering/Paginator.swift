@@ -172,7 +172,12 @@ nonisolated struct BlockMetrics: Equatable {
             return text(x.prompt, width: bodyWidth) + 6 + max(barModelHeight, answerBoxHeight)
         case .round(let x):
             return max(text(x.prompt, width: bodyWidth - answerBoxWidth - 10), answerBoxHeight)
-        case .decimal, .fraction, .fractionOf:
+        case .decimal(let x):
+            if let prompt = x.prompt {     // written out, with places: a row like a short answer
+                return max(text(prompt, width: bodyWidth - answerBoxWidth - 10), answerBoxHeight)
+            }
+            return sumRowHeight
+        case .fraction, .fractionOf:
             return sumRowHeight       // drawn in rows of sums
         case .tip:
             return 0                  // tips are their own block
@@ -581,6 +586,11 @@ nonisolated enum Paginator {
 
             for item in section.items {
                 switch item {
+                case .decimal(let sum) where sum.places != nil:
+                    // "Work out 1 ÷ 3 to 2 decimal places." is written out, so it gets its own row.
+                    flushSums()
+                    number += 1
+                    sectionBlocks.append(PageBlock(.question(number: number, item: item), metrics: metrics))
                 case .arithmetic, .decimal, .fraction, .fractionOf:
                     // Column sums are whole numbers only; everything else sits in rows of two.
                     var layout = Arithmetic.Layout.inline

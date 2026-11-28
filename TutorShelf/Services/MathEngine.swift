@@ -113,19 +113,71 @@ nonisolated enum MathEngine {
 
     static let biggestDecimal = Decimal(1_000_000_000)
 
-    // nil when the numbers are too big, or a division doesn't end within 4 decimal places.
+    // With places, the answer rounded to that many (0.33, or 0.30 with the zero kept).
+    // A division that never ends: the repeating digits with a bar over them, then a rounded
+    // version, "0.3̅ (about 0.33)". nil when the numbers are too big, dividing by 0, or the
+    // repeat is very long.
     static func solve(_ x: DecimalSum) -> String? {
         guard x.a.magnitude < biggestDecimal, x.b.magnitude < biggestDecimal else { return nil }
+        let exact: Decimal
         switch x.op {
-        case .add: return format(x.a + x.b)
-        case .subtract: return format(x.a - x.b)
-        case .multiply: return format(x.a * x.b)
+        case .add: exact = x.a + x.b
+        case .subtract: exact = x.a - x.b
+        case .multiply: exact = x.a * x.b
         case .divide:
             guard x.b != 0 else { return nil }
-            let exact = x.a / x.b
-            let short = rounded(exact, places: 4)
-            return short == exact ? format(short) : nil
+            exact = x.a / x.b
         }
+        if let places = x.places {
+            return fixed(rounded(exact, places: places), places: places)
+        }
+        if x.op != .divide || rounded(exact, places: 8) == exact {
+            return format(exact)          // ends: the exact answer
+        }
+        return repeating(x.a, dividedBy: x.b)
+    }
+
+    // 0.3 with places 2 → "0.30": a rounded answer keeps its zeros.
+    static func fixed(_ value: Decimal, places: Int) -> String {
+        let text = format(value)
+        guard places > 0 else { return text }
+        let have = text.split(separator: ".").dropFirst().first?.count ?? 0
+        return text + (have == 0 ? "." : "") + String(repeating: "0", count: max(places - have, 0))
+    }
+
+    // Long division to find the repeat: 1 ÷ 3 → "0.3̅ (about 0.33)", 1 ÷ 6 → "0.16̅ (about 0.17)".
+    // The bar is a combining overline after each repeating digit. nil if the repeat is longer
+    // than 6 digits or starts after more than 6 (too long to be a sensible question).
+    static func repeating(_ a: Decimal, dividedBy b: Decimal) -> String? {
+        // Make both whole numbers: 2.5 ÷ 0.3 is the same as 25 ÷ 3.
+        let shift = max(0, -a.exponent, -b.exponent)
+        guard shift <= 6 else { return nil }
+        let scale = pow(Decimal(10), shift)
+        let top = NSDecimalNumber(decimal: a * scale).int64Value
+        let bottom = NSDecimalNumber(decimal: b * scale).int64Value
+        guard bottom != 0 else { return nil }
+
+        let negative = (top < 0) != (bottom < 0)
+        let n = abs(top), d = abs(bottom)
+        var remainder = n % d
+        var digits: [Int64] = []
+        var seen: [Int64: Int] = [:]          // remainder → where its digit starts
+        while remainder != 0, seen[remainder] == nil, digits.count < 13 {
+            seen[remainder] = digits.count
+            remainder *= 10
+            digits.append(remainder / d)
+            remainder %= d
+        }
+        guard remainder != 0, let start = seen[remainder] else { return nil }     // ended, or too long
+        guard digits.count - start <= 6, start <= 6 else { return nil }
+
+        let bar = "\u{0305}"
+        let fixedPart = digits[..<start].map { String($0) }.joined()
+        let repeatPart = digits[start...].map { String($0) + bar }.joined()
+        let whole = format(Int(n / d))
+        let about = format(rounded(Decimal(n) / Decimal(d), places: 2))
+        let minus = negative ? "-" : ""
+        return "\(minus)\(whole).\(fixedPart)\(repeatPart) (about \(minus)\(about))"
     }
 
     static func expression(_ x: DecimalSum) -> String {
