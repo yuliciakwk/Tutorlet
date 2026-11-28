@@ -21,13 +21,8 @@ enum WorksheetHTML {
                 allowedStyle(String(match.1)) ? String(match.0) : ""
             }
 
-        // Stars unless the brief chose hearts. The cozy style's examples use hearts,
-        // so swap any the AI copied from them.
-        if icons != "hearts" {
-            pages = pages
-                .replacingOccurrences(of: "href=\"#heart\"", with: "href=\"#star\"")
-                .replacingOccurrences(of: "class=\"hearts\"", with: "class=\"stars\"")
-        }
+        // The AI copies whatever icons its style guide shows, so the app redraws every rating row.
+        pages = ratingIcons(in: pages, icons: icons)
 
         // Swap each mascot placeholder for its drawing.
         for (name, svg) in mascots {
@@ -44,8 +39,11 @@ enum WorksheetHTML {
         <meta name="viewport" content="width=612">
         <style>
         \(fonts)
-        /* Safety sizes: any star or heart icon the style doesn't size gets a sensible one. */
+        /* Safety sizes: any rating icon the style doesn't size gets a sensible one. */
+        .stars, .hearts { display: inline-flex; gap: 4px; color: var(--c, currentColor); }
         .stars svg, .hearts svg { width: 20px; height: 20px; display: inline-block; vertical-align: middle; }
+        .rate-num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+                    border: 1.5px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 700; line-height: 1; }
         svg { max-width: 100%; }
         \(css)
         /* Screen-only spacing off, so page N starts exactly at N x 792. */
@@ -120,6 +118,30 @@ enum WorksheetHTML {
             .joined(separator: ";")
     }
 
+    // Rebuilds each rating row (<span class="stars"> or "hearts" with icons inside) with the
+    // chosen icon, keeping the row's class so the style still places and colours it.
+    static func ratingIcons(in pages: String, icons: String) -> String {
+        pages.replacing(/<span class="(stars|hearts)">(.*?)<\/span>/.dotMatchesNewlines()) { match in
+            let count = match.2.components(separatedBy: "<svg").count - 1
+            guard count > 0 else { return String(match.0) }
+            let items = (0..<count).map { index in
+                switch icons {
+                case "circles":
+                    return "<span class=\"rate-num\">\(index + 1)</span>"
+                case "faces":
+                    // Unhappy on the left to happy on the right, spread over however many there are.
+                    let level = count == 1 ? 5 : 1 + Int((Double(index) * 4 / Double(count - 1)).rounded())
+                    return "<svg><use href=\"#face\(level)\"/></svg>"
+                case "hearts":
+                    return "<svg><use href=\"#heart\"/></svg>"
+                default:
+                    return "<svg><use href=\"#star\"/></svg>"
+                }
+            }
+            return "<span class=\"\(match.1)\">\(items.joined())</span>"
+        }
+    }
+
     // Turns the cozy cover's little pink hearts into sparkles in the accent colour.
     static let starDecorations = """
     .heart-deco { font-size: 0 !important; color: var(--accent) !important; }
@@ -135,6 +157,11 @@ enum WorksheetHTML {
     static let symbols = """
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="star" viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="face1" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 16.8Q12 13 16 16.8"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face2" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 16.2Q12 14.4 15.5 16.2"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face3" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 15.5H15.5"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face4" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 14.6Q12 16.6 15.5 14.6"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="face5" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 14Q12 18.4 16.2 14"/></g><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/></symbol>
     <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.6 3.3 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     </svg>
     """

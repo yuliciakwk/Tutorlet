@@ -117,6 +117,15 @@ enum BriefWords {
         }
     }
 
+    static func icons(_ icons: String) -> String {
+        switch icons {
+        case "hearts": "Hearts"
+        case "faces": "Faces"
+        case "circles": "Numbers 1–5"
+        default: "Stars"
+        }
+    }
+
     static func firstCapital(_ text: String) -> String {
         text.prefix(1).uppercased() + text.dropFirst()
     }

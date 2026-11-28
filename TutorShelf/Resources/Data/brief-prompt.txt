@@ -16,7 +16,7 @@ Fields:
 - reward: "none", "certificate", "bingo" or "boss". Use "none" for older or test-prep students.
 - visuals: "mostly text", "balanced" or "mostly pictures".
 - colors: "calm" (one colour for the whole pack), "balanced" (two colours) or "bright" (a full palette). Default to calm or balanced; use bright only for young, game-loving students.
-- icons: "stars" or "hearts", used for the self-check ratings and cover decorations. Default to stars. Use hearts only if the profile, notes or feedback say the student likes them.
+- icons: the self-check rating icons. "stars" (the default), "faces" (unhappy to happy, good for young or anxious students rating how something felt), "circles" (numbers 1 to 5, plain, good for older or test-prep students) or "hearts" (only if the profile, notes or feedback say the student likes them).
 - tone: 2 to 4 words, e.g. "calm and encouraging" or "brisk, exam-focused".
 - rationale: one short sentence, under 20 words, naming the main evidence.
 

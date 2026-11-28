@@ -12,18 +12,27 @@ struct DesignBrief: Codable, Equatable {
     var rationale: String       // one line: why this fits the student
     var editedByTutor: Bool?    // true once the tutor has changed it by hand
     var colors: String?         // "calm", "balanced" or "bright"; nil means decide from playfulness
-    var icons: String?          // "stars" or "hearts" for ratings and decorations; nil means stars
+    var icons: String?          // "stars", "hearts", "faces" or "circles" for ratings; nil means stars
 
     static let skins = ["plain", "classic", "cozy", "game"]
     static let rewards = ["none", "certificate", "bingo", "boss"]
     static let visualOptions = ["mostly text", "balanced", "mostly pictures"]
     static let colorOptions = ["calm", "balanced", "bright"]
-    static let iconOptions = ["stars", "hearts"]
+    static let iconOptions = ["stars", "hearts", "faces", "circles"]
 
-    // The icon to use for ratings and decorations: stars unless hearts were chosen.
+    // The icon to use for ratings and decorations: stars unless another was chosen.
     var iconStyle: String {
         if let icons, Self.iconOptions.contains(icons) { return icons }
         return "stars"
+    }
+
+    // How the worksheet's self-check wording should match the icons.
+    var iconWording: String {
+        switch iconStyle {
+        case "faces": "a row of faces from unhappy to happy; ask the student to circle the face that fits"
+        case "circles": "the numbers 1 to 5 in circles; ask the student to circle a number"
+        default: "\(iconStyle); ask the student to colour a \(iconStyle.dropLast()) for each one"
+        }
     }
 
     // The colour level to use: the one set, or one that matches playfulness.

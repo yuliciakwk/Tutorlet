@@ -44,7 +44,7 @@ struct EditBriefView: View {
                     get: { brief.iconStyle },
                     set: { brief.icons = $0 })) {
                     ForEach(DesignBrief.iconOptions, id: \.self) { icons in
-                        Text(BriefWords.firstCapital(icons)).tag(icons)
+                        Text(BriefWords.icons(icons)).tag(icons)
                     }
                 }
                 TextField("Theme (leave empty for none)", text: $themeText)

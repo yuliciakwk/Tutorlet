@@ -332,7 +332,7 @@ enum WorksheetGenerator {
         return """
         Playfulness: \(brief.playfulness)/5    Theme: \(brief.theme ?? "none")    Reward ending: \(brief.reward)
         Visuals: \(brief.visuals)    Colours: \(brief.colorLevel)    Tone: \(brief.tone)
-        Rating icons: \(brief.iconStyle). Use only these in self-checks and on the cover, and name them in the wording ("colour a \(brief.iconStyle.dropLast())"), even if the style guide shows the other kind.
+        Rating icons: \(brief.iconWording). Write the self-check wording to match, even if the style guide shows other icons (the app draws the icons).
         Why: \(brief.rationale)
         """
     }
