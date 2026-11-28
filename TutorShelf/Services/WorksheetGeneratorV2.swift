@@ -54,6 +54,14 @@ enum WorksheetGeneratorV2 {
         let overflowing = try await renderer.overflowingPages()
         print(overflowing.isEmpty ? "✅ v2: every page fits"
                                   : "⚠️ v2: pages \(overflowing.map { $0 + 1 }) ran long and were shrunk")
+        // Per part: what was asked for and what came back, to see where extra pages come from.
+        for (index, part) in parts.enumerated() {
+            let minutes = plan.parts[index].minutes ?? 10
+            let items = part.sections.reduce(0) { $0 + $1.items.count }
+            let pagesUsed = layout.pages.filter { $0.partTitle == part.title }.count
+            print("v2 part \(index + 1) \"\(part.title)\": \(minutes) min, asked for \(pages(forMinutes: minutes)) "
+                  + "page\(pages(forMinutes: minutes) == 1 ? "" : "s"), got \(items) items → \(pagesUsed) pages")
+        }
         if layout.skippedItems > 0 {
             print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
         }
