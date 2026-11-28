@@ -48,6 +48,11 @@ nonisolated enum ContentItem: Codable, Equatable {
     case tenFrame(TenFrame)
     case barModel(BarModel)
     case tip(TipBox)
+    // M6: more math the app works out
+    case decimal(DecimalSum)
+    case fraction(FractionSum)
+    case fractionOf(FractionOf)
+    case round(Rounding)
 }
 
 // MARK: - The item types
@@ -104,6 +109,7 @@ nonisolated struct WordProblem: Equatable {
     var prompt: String
     var answer: String
     var work: WorkSpace = .medium
+    var check: String? = nil   // the calculation behind the answer, e.g. "4000 × 100": the app checks it
 }
 
 nonisolated struct Writing: Equatable {
@@ -144,6 +150,81 @@ nonisolated struct BarModel: Equatable {
 // Called TipBox so it doesn't clash with TipKit's `Tip`.
 nonisolated struct TipBox: Equatable {
     var text: String
+}
+
+// MARK: - More math the app works out (M6)
+
+// 2.5 + 1.3. Decimal (not Double) so 0.1 + 0.2 is exactly 0.3.
+nonisolated struct DecimalSum: Equatable {
+    var op: MathOp
+    var a: Decimal
+    var b: Decimal
+}
+
+// A fraction as written: "3/4", "1 1/2" (mixed) or "2". Kept as written for the question;
+// MathEngine simplifies the answers.
+nonisolated struct Fraction: Equatable {
+    var numerator: Int
+    var denominator: Int
+    var text: String
+
+    init(numerator: Int, denominator: Int, text: String) {
+        self.numerator = numerator
+        self.denominator = denominator
+        self.text = text
+    }
+
+    // Denominators 1–1000, numbers up to 10,000, so the math never overflows.
+    init?(text raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespaces)
+        let words = text.split(separator: " ").map(String.init)
+        guard (1...2).contains(words.count) else { return nil }
+        var whole = 0
+        if words.count == 2 {
+            guard let number = Int(words[0]), abs(number) <= 10_000 else { return nil }
+            whole = number
+        }
+        let pieces = words[words.count - 1].split(separator: "/").map(String.init)
+        if pieces.count == 1, words.count == 1 {
+            guard let number = Int(pieces[0]), abs(number) <= 10_000 else { return nil }
+            self.init(numerator: number, denominator: 1, text: text)
+            return
+        }
+        guard pieces.count == 2, let top = Int(pieces[0]), let bottom = Int(pieces[1]),
+              (1...1000).contains(bottom), abs(top) <= 10_000, words.count == 1 || top >= 0 else { return nil }
+        let sign = whole < 0 ? -1 : 1
+        self.init(numerator: whole * bottom + sign * top, denominator: bottom, text: text)
+    }
+}
+
+nonisolated struct FractionSum: Equatable {
+    var op: MathOp
+    var a: Fraction
+    var b: Fraction
+}
+
+// 1/4 of 12
+nonisolated struct FractionOf: Equatable {
+    var fraction: Fraction
+    var whole: Int
+}
+
+// Round 4,682 to the nearest hundred. The app writes the question.
+nonisolated struct Rounding: Equatable {
+    var value: Decimal
+    var place: Decimal         // 1000, 100, 10, 1, 0.1 or 0.01
+
+    static let places: [(place: Decimal, name: String)] = [
+        (1000, "thousand"), (100, "hundred"), (10, "ten"), (1, "whole number"),
+        (Decimal(sign: .plus, exponent: -1, significand: 1), "tenth"),
+        (Decimal(sign: .plus, exponent: -2, significand: 1), "hundredth"),
+    ]
+
+    var placeName: String? { Self.places.first { $0.place == place }?.name }
+
+    var prompt: String {
+        "Round \(MathEngine.format(value)) to the nearest \(placeName ?? MathEngine.format(place))"
+    }
 }
 
 nonisolated enum ContentError: LocalizedError {
@@ -201,6 +282,7 @@ nonisolated extension ContentItem {
     nonisolated private enum Key: String, CodingKey {
         case type, op, a, b, layout, prompt, answer, options, text, work, lines
         case from, to, marks, start, jump, count, parts, unknown
+        case fraction, of, value, check
     }
 
     // Throws for anything that can't be drawn or has no right answer.
@@ -259,7 +341,8 @@ nonisolated extension ContentItem {
             self = .word(WordProblem(
                 prompt: try c.decode(String.self, forKey: .prompt),
                 answer: try c.text(.answer),
-                work: c.optionalText(.work).flatMap(WordProblem.WorkSpace.init(rawValue:)) ?? .medium
+                work: c.optionalText(.work).flatMap(WordProblem.WorkSpace.init(rawValue:)) ?? .medium,
+                check: c.optionalText(.check)
             ))
 
         case "written":
@@ -337,6 +420,43 @@ nonisolated extension ContentItem {
         case "tip":
             self = .tip(TipBox(text: try c.decode(String.self, forKey: .text)))
 
+        case "decimal":
+            guard let op = MathOp(symbol: try c.decode(String.self, forKey: .op)) else {
+                throw ContentError.unusable("unknown sign")
+            }
+            let item = DecimalSum(op: op, a: try c.decimal(.a), b: try c.decimal(.b))
+            // Too big, dividing by 0, or a division that doesn't end within 4 decimal places.
+            guard MathEngine.solve(item) != nil else {
+                throw ContentError.unusable("no answer for \(MathEngine.expression(item))")
+            }
+            self = .decimal(item)
+
+        case "fraction":
+            guard let op = MathOp(symbol: try c.decode(String.self, forKey: .op)),
+                  let a = Fraction(text: try c.text(.a)), let b = Fraction(text: try c.text(.b)) else {
+                throw ContentError.unusable("a fraction should look like 3/4, 1 1/2 or 2")
+            }
+            let item = FractionSum(op: op, a: a, b: b)
+            guard MathEngine.solve(item) != nil else {
+                throw ContentError.unusable("no answer for \(MathEngine.expression(item))")
+            }
+            self = .fraction(item)
+
+        case "fractionOf":
+            guard let fraction = Fraction(text: try c.text(.fraction)) else {
+                throw ContentError.unusable("a fraction should look like 3/4")
+            }
+            let whole = try c.decode(Int.self, forKey: .of)
+            guard abs(whole) <= 100_000 else { throw ContentError.unusable("number too big") }
+            self = .fractionOf(FractionOf(fraction: fraction, whole: whole))
+
+        case "round":
+            let item = Rounding(value: try c.decimal(.value), place: try c.decimal(.to))
+            guard item.placeName != nil, item.value.magnitude < 1_000_000_000 else {
+                throw ContentError.unusable("round to 1000, 100, 10, 1, 0.1 or 0.01")
+            }
+            self = .round(item)
+
         default:
             throw ContentError.unusable("unknown type \"\(type)\"")
         }
@@ -371,6 +491,7 @@ nonisolated extension ContentItem {
             try c.encode(x.prompt, forKey: .prompt)
             try c.encode(x.answer, forKey: .answer)
             try c.encode(x.work.rawValue, forKey: .work)
+            try c.encodeIfPresent(x.check, forKey: .check)
         case .written(let x):
             try c.encode("written", forKey: .type)
             try c.encode(x.prompt, forKey: .prompt)
@@ -398,6 +519,24 @@ nonisolated extension ContentItem {
         case .tip(let x):
             try c.encode("tip", forKey: .type)
             try c.encode(x.text, forKey: .text)
+        case .decimal(let x):
+            try c.encode("decimal", forKey: .type)
+            try c.encode(x.op.rawValue, forKey: .op)
+            try c.encode("\(x.a)", forKey: .a)          // as text, so nothing is lost
+            try c.encode("\(x.b)", forKey: .b)
+        case .fraction(let x):
+            try c.encode("fraction", forKey: .type)
+            try c.encode(x.op.rawValue, forKey: .op)
+            try c.encode(x.a.text, forKey: .a)
+            try c.encode(x.b.text, forKey: .b)
+        case .fractionOf(let x):
+            try c.encode("fractionOf", forKey: .type)
+            try c.encode(x.fraction.text, forKey: .fraction)
+            try c.encode(x.whole, forKey: .of)
+        case .round(let x):
+            try c.encode("round", forKey: .type)
+            try c.encode("\(x.value)", forKey: .value)
+            try c.encode("\(x.place)", forKey: .to)
         }
     }
 }
@@ -413,5 +552,20 @@ private extension KeyedDecodingContainer {
 
     nonisolated func optionalText(_ key: Key) -> String? {
         try? decode(String.self, forKey: key)
+    }
+
+    // An exact decimal from "2.5", "1,250" or a JSON number.
+    nonisolated func decimal(_ key: Key) throws -> Decimal {
+        let posix = Locale(identifier: "en_US_POSIX")
+        if let words = try? decode(String.self, forKey: key),
+           let value = Decimal(string: words.replacingOccurrences(of: ",", with: ""), locale: posix) {
+            return value
+        }
+        if let whole = try? decode(Int.self, forKey: key) { return Decimal(whole) }
+        if let number = try? decode(Double.self, forKey: key),
+           let value = Decimal(string: String(number), locale: posix) {
+            return value
+        }
+        throw ContentError.unusable("\(key.stringValue) isn't a number")
     }
 }

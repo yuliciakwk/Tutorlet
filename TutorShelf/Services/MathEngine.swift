@@ -16,7 +16,22 @@ nonisolated enum MathEngine {
         case .choice(let x): return x.correctOption
         case .fill(let x): return x.answer
         case .word(let x): return x.answer
+        case .decimal(let x): return solve(x)
+        case .fraction(let x): return solve(x)
+        case .fractionOf(let x): return solve(x)
+        case .round(let x): return solve(x)
         case .written, .tip: return nil
+        }
+    }
+
+    // The question as printed in a row of sums ("2.5 + 1.3", "1/4 of 12"); nil for other items.
+    static func expression(of item: ContentItem) -> String? {
+        switch item {
+        case .arithmetic(let x): return expression(x)
+        case .decimal(let x): return expression(x)
+        case .fraction(let x): return expression(x)
+        case .fractionOf(let x): return "\(x.fraction.text) of \(format(x.whole))"
+        default: return nil
         }
     }
 
@@ -92,6 +107,177 @@ nonisolated enum MathEngine {
             sum = result.partialValue
         }
         return sum
+    }
+
+    // MARK: - Decimals (exact: Decimal, not Double)
+
+    static let biggestDecimal = Decimal(1_000_000_000)
+
+    // nil when the numbers are too big, or a division doesn't end within 4 decimal places.
+    static func solve(_ x: DecimalSum) -> String? {
+        guard x.a.magnitude < biggestDecimal, x.b.magnitude < biggestDecimal else { return nil }
+        switch x.op {
+        case .add: return format(x.a + x.b)
+        case .subtract: return format(x.a - x.b)
+        case .multiply: return format(x.a * x.b)
+        case .divide:
+            guard x.b != 0 else { return nil }
+            let exact = x.a / x.b
+            let short = rounded(exact, places: 4)
+            return short == exact ? format(short) : nil
+        }
+    }
+
+    static func expression(_ x: DecimalSum) -> String {
+        let b = x.b < 0 ? "(\(format(x.b)))" : format(x.b)
+        return "\(format(x.a)) \(x.op.rawValue) \(b)"
+    }
+
+    static func rounded(_ value: Decimal, places: Int, _ mode: NSDecimalNumber.RoundingMode = .plain) -> Decimal {
+        var input = value
+        var result = Decimal()
+        NSDecimalRound(&result, &input, places, mode)
+        return result
+    }
+
+    // 1234.5 → "1,234.5", 0.30 → "0.3"
+    static func format(_ value: Decimal) -> String {
+        let text = NSDecimalNumber(decimal: value).stringValue
+        let negative = text.hasPrefix("-")
+        let pieces = (negative ? String(text.dropFirst()) : text).split(separator: ".", maxSplits: 1)
+        guard let first = pieces.first, let whole = Int(first) else { return text }
+        let decimals = pieces.count > 1 ? "." + pieces[1] : ""
+        return (negative ? "-" : "") + format(whole) + decimals
+    }
+
+    // MARK: - Fractions (answers simplified; improper ones as mixed numbers)
+
+    static func solve(_ x: FractionSum) -> String? {
+        let (a, b) = (x.a, x.b)
+        switch x.op {
+        case .add:
+            return fraction(a.numerator * b.denominator + b.numerator * a.denominator, a.denominator * b.denominator)
+        case .subtract:
+            return fraction(a.numerator * b.denominator - b.numerator * a.denominator, a.denominator * b.denominator)
+        case .multiply:
+            return fraction(a.numerator * b.numerator, a.denominator * b.denominator)
+        case .divide:
+            guard b.numerator != 0 else { return nil }
+            return fraction(a.numerator * b.denominator, a.denominator * b.numerator)
+        }
+    }
+
+    static func solve(_ x: FractionOf) -> String? {
+        fraction(x.fraction.numerator * x.whole, x.fraction.denominator)
+    }
+
+    static func expression(_ x: FractionSum) -> String {
+        let b = x.b.numerator < 0 ? "(\(x.b.text))" : x.b.text
+        return "\(x.a.text) \(x.op.rawValue) \(b)"
+    }
+
+    // 6/4 → "1 1/2", 6/3 → "2", -3/4 → "-3/4"
+    static func fraction(_ top: Int, _ bottom: Int) -> String? {
+        guard bottom != 0 else { return nil }
+        let sign = (top < 0) != (bottom < 0) ? -1 : 1
+        var n = abs(top), d = abs(bottom)
+        let divisor = gcd(n, d)
+        n /= divisor
+        d /= divisor
+        let minus = sign < 0 && n != 0 ? "-" : ""
+        if d == 1 { return minus + format(n) }
+        if n > d { return "\(minus)\(format(n / d)) \(n % d)/\(d)" }
+        return "\(minus)\(n)/\(d)"
+    }
+
+    static func gcd(_ a: Int, _ b: Int) -> Int {
+        b == 0 ? max(a, 1) : gcd(b, a % b)
+    }
+
+    // MARK: - Rounding
+
+    static func solve(_ x: Rounding) -> String? {
+        guard x.place > 0 else { return nil }
+        if x.place >= 1 {
+            return format(rounded(x.value / x.place, places: 0) * x.place)
+        }
+        let places = x.place == Rounding.places[4].place ? 1 : 2      // tenths or hundredths
+        return format(rounded(x.value, places: places))
+    }
+
+    // MARK: - Checking word problems
+
+    // When a word problem has a "check" calculation and Claude's answer doesn't match it,
+    // returns what the app got, so the answer key can flag it. nil when it matches, or when
+    // there's nothing the app can compare.
+    static func checkFailure(_ word: WordProblem) -> String? {
+        guard let check = word.check, let computed = evaluate(check),
+              let given = firstNumber(in: word.answer) else { return nil }
+        let tidy = rounded(computed, places: 4)
+        return tidy == rounded(given, places: 4) ? nil : format(tidy)
+    }
+
+    // Works out "4000 × 100", "45 ÷ 5 + 2" or "-3 + 12 × 2": numbers and + − × ÷ only, × and ÷ first.
+    // nil for anything else (brackets, words), so an odd check never causes a false alarm.
+    static func evaluate(_ expression: String) -> Decimal? {
+        var numbers: [Decimal] = []
+        var ops: [MathOp] = []
+        var current = ""
+        let posix = Locale(identifier: "en_US_POSIX")
+
+        func pushNumber() -> Bool {
+            guard let value = Decimal(string: current.replacingOccurrences(of: ",", with: ""), locale: posix) else {
+                return false
+            }
+            numbers.append(value)
+            current = ""
+            return true
+        }
+
+        for character in expression {
+            if character.isNumber || character == "." || character == "," {
+                current.append(character)
+            } else if character == " " {
+                continue
+            } else if let op = MathOp(symbol: String(character)) {
+                if current.isEmpty && op == .subtract && numbers.count == ops.count {
+                    current = "-"                 // a minus sign starting a number
+                } else {
+                    guard !current.isEmpty, pushNumber() else { return nil }
+                    ops.append(op)
+                }
+            } else {
+                return nil
+            }
+        }
+        guard !current.isEmpty, pushNumber(), numbers.count == ops.count + 1 else { return nil }
+
+        // × and ÷ first, then + and − from left to right.
+        var terms = [numbers[0]]
+        var termOps: [MathOp] = []
+        for (op, number) in zip(ops, numbers.dropFirst()) {
+            switch op {
+            case .multiply: terms[terms.count - 1] *= number
+            case .divide:
+                guard number != 0 else { return nil }
+                terms[terms.count - 1] /= number
+            case .add, .subtract:
+                terms.append(number)
+                termOps.append(op)
+            }
+        }
+        var total = terms[0]
+        for (op, term) in zip(termOps, terms.dropFirst()) {
+            total = op == .add ? total + term : total - term
+        }
+        return total
+    }
+
+    // The first number in an answer like "108 seconds" or "$4,700".
+    static func firstNumber(in text: String) -> Decimal? {
+        guard let match = text.firstMatch(of: /-?\d[\d,]*(\.\d+)?/) else { return nil }
+        return Decimal(string: String(match.0).replacingOccurrences(of: ",", with: ""),
+                       locale: Locale(identifier: "en_US_POSIX"))
     }
 
     // MARK: - Formatting

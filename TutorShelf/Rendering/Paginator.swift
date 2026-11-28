@@ -170,6 +170,10 @@ nonisolated struct BlockMetrics: Equatable {
             return text(x.prompt, width: bodyWidth) + 6 + max(tenFrameHeight, answerBoxHeight)
         case .barModel(let x):
             return text(x.prompt, width: bodyWidth) + 6 + max(barModelHeight, answerBoxHeight)
+        case .round(let x):
+            return max(text(x.prompt, width: bodyWidth - answerBoxWidth - 10), answerBoxHeight)
+        case .decimal, .fraction, .fractionOf:
+            return sumRowHeight       // drawn in rows of sums
         case .tip:
             return 0                  // tips are their own block
         }
@@ -228,9 +232,11 @@ nonisolated struct KeyAnswer: Equatable {
     var answer: String
 }
 
+// One item in a row of sums: whole-number sums, decimals, fractions and "1/4 of 12".
 nonisolated struct NumberedSum: Equatable {
     var number: Int
-    var sum: Arithmetic
+    var expression: String         // as printed, without "="
+    var sum: Arithmetic? = nil     // whole-number sums only, for the column layout
 }
 
 nonisolated struct PageBlock: Equatable {
@@ -432,7 +438,12 @@ nonisolated enum Paginator {
         var answers: [KeyAnswer] = []
         for item in part.sections.flatMap(\.items) where item.isNumbered {
             number += 1
-            answers.append(KeyAnswer(number: number, answer: MathEngine.answer(for: item) ?? noAnswer(for: item)))
+            var answer = MathEngine.answer(for: item) ?? noAnswer(for: item)
+            // A word problem whose check calculation disagrees with Claude's answer: flag it.
+            if case .word(let word) = item, let computed = MathEngine.checkFailure(word) {
+                answer += " ⚠ check: the app got \(computed)"
+            }
+            answers.append(KeyAnswer(number: number, answer: answer))
         }
         return answers
     }
@@ -570,13 +581,20 @@ nonisolated enum Paginator {
 
             for item in section.items {
                 switch item {
-                case .arithmetic(let sum):
-                    if sum.layout != sumLayout {
+                case .arithmetic, .decimal, .fraction, .fractionOf:
+                    // Column sums are whole numbers only; everything else sits in rows of two.
+                    var layout = Arithmetic.Layout.inline
+                    var whole: Arithmetic?
+                    if case .arithmetic(let sum) = item {
+                        layout = sum.layout
+                        whole = sum
+                    }
+                    if layout != sumLayout {
                         flushSums()
-                        sumLayout = sum.layout
+                        sumLayout = layout
                     }
                     number += 1
-                    sums.append(NumberedSum(number: number, sum: sum))
+                    sums.append(NumberedSum(number: number, expression: MathEngine.expression(of: item) ?? "", sum: whole))
                 case .tip(let tip):
                     flushSums()
                     sectionBlocks.append(PageBlock(.tip(tip), metrics: metrics))
@@ -626,7 +644,8 @@ nonisolated extension ContentItem {
     // The same rule numbers the pages (bodyBlocks) and the answer key.
     var isNumbered: Bool {
         switch self {
-        case .arithmetic, .short, .choice, .fill, .word, .written, .numberLine, .tenFrame, .barModel: return true
+        case .arithmetic, .short, .choice, .fill, .word, .written, .numberLine, .tenFrame, .barModel,
+             .decimal, .fraction, .fractionOf, .round: return true
         case .tip: return false
         }
     }

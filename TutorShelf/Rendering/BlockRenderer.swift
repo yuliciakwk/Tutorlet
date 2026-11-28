@@ -142,16 +142,17 @@ nonisolated enum BlockRenderer {
         case .sums(let row, .inline):
             let cells = row.map { item in
                 "<div class=\"sum\"><span class=\"n\">\(item.number).</span>"
-                + "<span class=\"expr\">\(escape(MathEngine.expression(item.sum))) =</span><span class=\"abox\"></span></div>"
+                + "<span class=\"expr\">\(escape(item.expression)) =</span><span class=\"abox\"></span></div>"
             }.joined()
             return "<div class=\"sums\">\(cells)</div>"
 
         case .sums(let row, .vertical):
-            let cells = row.map { item in
-                let b = item.sum.b < 0 ? "(\(MathEngine.format(item.sum.b)))" : MathEngine.format(item.sum.b)
+            let cells = row.compactMap { item -> String? in
+                guard let sum = item.sum else { return nil }       // only whole-number sums go in columns
+                let b = sum.b < 0 ? "(\(MathEngine.format(sum.b)))" : MathEngine.format(sum.b)
                 return "<div class=\"v\"><span class=\"n\">\(item.number).</span><div class=\"stack\">"
-                    + "<div>\(escape(MathEngine.format(item.sum.a)))</div>"
-                    + "<div class=\"opline\"><span>\(item.sum.op.rawValue)</span><span>\(escape(b))</span></div>"
+                    + "<div>\(escape(MathEngine.format(sum.a)))</div>"
+                    + "<div class=\"opline\"><span>\(sum.op.rawValue)</span><span>\(escape(b))</span></div>"
                     + "<div class=\"bar\"></div><div class=\"abox\"></div></div></div>"
             }.joined()
             return "<div class=\"vsums\">\(cells)</div>"
@@ -230,8 +231,10 @@ nonisolated enum BlockRenderer {
         case .barModel(let x):
             return "<p>\(escape(x.prompt))</p><div class=\"visrow\">" + barModelSVG(x, metrics: metrics)
                 + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div></div>"
-        case .arithmetic, .tip:
-            return ""                 // these have their own blocks
+        case .round(let x):
+            return "<div class=\"row\"><p>\(escape(x.prompt))</p><span class=\"abox\"></span></div>"
+        case .arithmetic, .decimal, .fraction, .fractionOf, .tip:
+            return ""                 // these have their own blocks (rows of sums, tips)
         }
     }
 

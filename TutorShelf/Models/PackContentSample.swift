@@ -160,6 +160,87 @@ nonisolated enum EngineV2Check {
         checks.append(EngineCheck(name: "Too-big numbers give no answer instead of crashing",
                                   passed: tooBig == nil))
 
+        return checks + runM6()
+    }
+
+    // MARK: - M6: decimals, fractions, "fraction of", rounding and word-problem checks
+
+    // Two broken items on purpose: 1 ÷ 3 as a decimal never ends, and "1/0" isn't a fraction.
+    static let m6JSON = """
+    {
+      "title": "Decimals and Fractions",
+      "minutes": 12,
+      "sections": [
+        {
+          "heading": "Work it out",
+          "items": [
+            { "type": "decimal", "op": "+", "a": "2.5", "b": "1.3" },
+            { "type": "decimal", "op": "-", "a": "4.2", "b": "1.75" },
+            { "type": "decimal", "op": "×", "a": 0.6, "b": 0.5 },
+            { "type": "decimal", "op": "÷", "a": "7.5", "b": "2.5" },
+            { "type": "decimal", "op": "÷", "a": "1", "b": "3" },
+            { "type": "fraction", "op": "+", "a": "1/2", "b": "1/4" },
+            { "type": "fraction", "op": "-", "a": "2/3", "b": "1/6" },
+            { "type": "fraction", "op": "×", "a": "3/4", "b": "2/3" },
+            { "type": "fraction", "op": "÷", "a": "1/2", "b": "1/4" },
+            { "type": "fraction", "op": "+", "a": "3/4", "b": "3/4" },
+            { "type": "fraction", "op": "+", "a": "1 1/2", "b": "1/0" },
+            { "type": "fractionOf", "fraction": "1/4", "of": 12 },
+            { "type": "fractionOf", "fraction": "2/3", "of": 10 },
+            { "type": "round", "value": "4682", "to": 100 },
+            { "type": "round", "value": "3.14159", "to": "0.01" },
+            { "type": "round", "value": 2.5, "to": 1 },
+            { "type": "round", "value": "1250", "to": 1000 }
+          ]
+        },
+        {
+          "heading": "Problems",
+          "items": [
+            { "type": "word", "prompt": "A gem is worth 4,000 coins. What are 100 gems worth?", "answer": "400,000 coins", "check": "4000 × 100" },
+            { "type": "word", "prompt": "A pit stop takes 12 seconds. How long do 9 pit stops take?", "answer": "106 seconds", "check": "12 × 9" }
+          ]
+        }
+      ]
+    }
+    """
+
+    static func runM6() -> [EngineCheck] {
+        let part: PartContent
+        do {
+            part = try JSONDecoder().decode(PartContent.self, from: Data(m6JSON.utf8))
+        } catch {
+            return [EngineCheck(name: "M6 sample decodes", passed: false, detail: "\(error)")]
+        }
+        var checks = [EngineCheck(name: "M6 sample decodes", passed: true)]
+        let items = part.sections.flatMap(\.items)
+        checks.append(EngineCheck(name: "M6: broken items skipped", passed: items.count == 17,
+                                  detail: "kept \(items.count) of 19, expected 17"))
+
+        // Worked out by hand, in order.
+        let expected = ["3.8", "2.45", "0.3", "3",
+                        "3/4", "1/2", "1/2", "2", "1 1/2",
+                        "3", "6 2/3",
+                        "4,700", "3.14", "3", "1,000",
+                        "400,000 coins", "106 seconds"]
+        let got = items.map { MathEngine.answer(for: $0) ?? "no answer" }
+        checks.append(compare("M6 answers", got, expected))
+
+        // The first word problem is right; the second is wrong on purpose (12 × 9 is 108).
+        let flags = items.compactMap { item -> String? in
+            if case .word(let word) = item { return MathEngine.checkFailure(word) ?? "ok" }
+            return nil
+        }
+        checks.append(compare("M6: a wrong word-problem answer is flagged", flags, ["ok", "108"]))
+        checks.append(compare("M6: check sums", ["2 + 3 × 4", "-3 + 12 × 2", "45 ÷ 5 - 2", "1.5 × 4"]
+            .map { expression in MathEngine.evaluate(expression).map { MathEngine.format($0) } ?? "nil" }, ["14", "21", "7", "6"]))
+
+        // Saving and reading back keeps every new item the same.
+        if let saved = try? JSONEncoder().encode(part),
+           let reloaded = try? JSONDecoder().decode(PartContent.self, from: saved) {
+            checks.append(EngineCheck(name: "M6: saves and reloads unchanged", passed: reloaded == part))
+        } else {
+            checks.append(EngineCheck(name: "M6: saves and reloads unchanged", passed: false))
+        }
         return checks
     }
 
@@ -169,7 +250,7 @@ nonisolated enum EngineV2Check {
     }
 }
 
-#Preview("Engine v2 · M1 check") {
+#Preview("Engine v2 · M1 and M6 checks") {
     let checks = EngineV2Check.run()
     let failed = checks.filter { !$0.passed }.count
     NavigationStack {
