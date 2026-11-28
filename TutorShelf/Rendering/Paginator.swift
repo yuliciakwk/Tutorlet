@@ -11,7 +11,7 @@ nonisolated struct BlockMetrics: Equatable {
     var pageWidth = 612.0
     var pageHeight = 792.0
     var marginTop = 40.0
-    var marginSide = 48.0
+    var marginSide = 36.0             // half an inch: safe for home printers
     var marginBottom = 24.0
     var footerHeight = 22.0
     var gap = 12.0                    // space between blocks
