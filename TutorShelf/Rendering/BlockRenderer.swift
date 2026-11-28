@@ -48,17 +48,21 @@ nonisolated enum BlockRenderer {
     // the footer down, and the safety net catches it.
     static func pageHTML(_ page: LaidOutPage, number: Int, of total: Int, metrics: BlockMetrics) -> String {
         let blocks = page.blocks.map { block in
-            "<div class=\"blk\" style=\"min-height:\(px(block.height))\">\(html(for: block.kind, metrics: metrics))</div>"
+            var kind = "blk"
+            if case .scoreStrip = block.kind { kind += " blk-score" }      // sits at the bottom of the page
+            return "<div class=\"\(kind)\" style=\"min-height:\(px(block.height))\">"
+                + html(for: block.kind, stretch: block.stretch, metrics: metrics) + "</div>"
         }.joined()
         return """
-        <section class="page"><div class="content">\(blocks)</div>\
+        <section class="page"><div class="content" style="gap:\(px(page.gap))">\(blocks)</div>\
         <div class="footer"><span>\(escape(page.partTitle))</span><span>Page \(number) of \(total)</span></div></section>
         """
     }
 
     // MARK: - Blocks
 
-    static func html(for kind: PageBlock.Kind, metrics: BlockMetrics) -> String {
+    // `stretch` is how much taller (or shorter) the paginator made a work box or writing area.
+    static func html(for kind: PageBlock.Kind, stretch: Double = 0, metrics: BlockMetrics) -> String {
         switch kind {
         case .header(let title, let minutes):
             return "<div class=\"hdr\"><h1>\(escape(title))</h1><div class=\"meta\">\(minutes) minutes</div></div>"
@@ -97,7 +101,7 @@ nonisolated enum BlockRenderer {
         case .question(let number, let item):
             var fill = ""
             if case .fill = item { fill = " q-fill" }
-            return "<div class=\"q\(fill)\"><span class=\"n\">\(number).</span><div class=\"qb\">\(questionBody(item, metrics: metrics))</div></div>"
+            return "<div class=\"q\(fill)\"><span class=\"n\">\(number).</span><div class=\"qb\">\(questionBody(item, stretch: stretch, metrics: metrics))</div></div>"
 
         case .tip(let tip):
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
@@ -110,7 +114,7 @@ nonisolated enum BlockRenderer {
         }
     }
 
-    private static func questionBody(_ item: ContentItem, metrics: BlockMetrics) -> String {
+    private static func questionBody(_ item: ContentItem, stretch: Double, metrics: BlockMetrics) -> String {
         switch item {
         case .short(let x):
             return "<div class=\"row\"><p>\(escape(x.prompt))</p><span class=\"abox\"></span></div>"
@@ -122,11 +126,12 @@ nonisolated enum BlockRenderer {
             return "<p class=\"fill\">\(text)</p>"
         case .word(let x):
             return "<p>\(escape(x.prompt))</p>"
-                + "<div class=\"work\" style=\"height:\(px(metrics.workHeight(x.work)))\"></div>"
+                + "<div class=\"work\" style=\"height:\(px(metrics.workHeight(x.work) + stretch))\"></div>"
                 + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div>"
         case .written(let x):
+            let lines = x.lines + Int((stretch / metrics.writingLine).rounded())
             return "<p>\(escape(x.prompt))</p><div class=\"lines\">"
-                + String(repeating: "<div></div>", count: x.lines) + "</div>"
+                + String(repeating: "<div></div>", count: max(lines, 1)) + "</div>"
         case .arithmetic, .numberLine, .tenFrame, .barModel, .tip:
             return ""                 // these have their own blocks
         }

@@ -40,6 +40,12 @@ nonisolated struct BlockMetrics: Equatable {
     var workSmall = 60.0, workMedium = 110.0, workLarge = 170.0
     var scoreStripHeight = 36.0
 
+    // Filling empty space (see Paginator.fill)
+    var maxWorkGrowth = 100.0         // a work box can get this much taller
+    var maxExtraLines = 3             // writing gets up to this many extra lines
+    var maxExtraGap = 14.0            // then blocks spread apart by up to this much
+    var bottomAir = 8.0               // never fill right up to the footer
+
     // Average letter width as a share of the font size. A bit generous on purpose:
     // an estimate that's slightly too tall wastes a little space, one that's too short overflows.
     var letterWidth = 0.56
@@ -128,6 +134,31 @@ nonisolated struct BlockMetrics: Equatable {
         }
     }
 
+    // MARK: - Stretchy blocks: word problems (work box) and writing (lines)
+
+    // How much a block can give up when space is tight: work boxes down to about half
+    // (never below small), writing down to 2 lines.
+    func shrinkRoom(_ kind: PageBlock.Kind) -> Double {
+        switch kind {
+        case .question(_, .word(let x)):
+            let full = workHeight(x.work)
+            return full - max(workSmall, full * 0.55)
+        case .question(_, .written(let x)):
+            return Double(max(x.lines - 2, 0)) * writingLine
+        default:
+            return 0
+        }
+    }
+
+    // How much a block can take when there's space to spare.
+    func growRoom(_ kind: PageBlock.Kind) -> Double {
+        switch kind {
+        case .question(_, .word): return maxWorkGrowth
+        case .question(_, .written): return Double(maxExtraLines) * writingLine
+        default: return 0
+        }
+    }
+
     private func text(_ text: String, width: Double) -> Double {
         Double(lines(text, width: width)) * lineHeight
     }
@@ -171,15 +202,41 @@ nonisolated struct PageBlock: Equatable {
 
     var kind: Kind
     var height: Double
+    // Added to (or, when negative, taken from) the work box or writing lines.
+    // Already counted in `height`. Writing changes by whole lines.
+    var stretch = 0.0
 
     init(_ kind: Kind, metrics: BlockMetrics) {
         self.kind = kind
         self.height = metrics.height(of: kind)
     }
+
+    var isWriting: Bool {
+        if case .question(_, .written) = kind { return true } else { return false }
+    }
+
+    func canGrow(metrics: BlockMetrics) -> Bool {
+        metrics.growRoom(kind) - stretch >= (isWriting ? metrics.writingLine : 1)
+    }
+
+    // Grows the block by up to `amount` (or shrinks it, if negative), within its limits.
+    // Returns how much its height really changed.
+    @discardableResult
+    mutating func stretch(by amount: Double, metrics: BlockMetrics) -> Double {
+        var target = min(max(stretch + amount, -metrics.shrinkRoom(kind)), metrics.growRoom(kind))
+        if isWriting {
+            target = (target / metrics.writingLine).rounded(.down) * metrics.writingLine
+        }
+        let change = target - stretch
+        stretch = target
+        height += change
+        return change
+    }
 }
 
 nonisolated struct LaidOutPage: Equatable {
     var partTitle: String
+    var gap: Double                // space between blocks; grows to fill the page
     var blocks: [PageBlock] = []
     var usedHeight = 0.0
 
@@ -188,12 +245,12 @@ nonisolated struct LaidOutPage: Equatable {
         blocks.contains { if case .continued = $0.kind { return false } else { return true } }
     }
 
-    func height(adding extra: Double, gap: Double) -> Double {
+    func height(adding extra: Double) -> Double {
         usedHeight + (blocks.isEmpty ? 0 : gap) + extra
     }
 
-    mutating func add(_ block: PageBlock, gap: Double) {
-        usedHeight = height(adding: block.height, gap: gap)
+    mutating func add(_ block: PageBlock) {
+        usedHeight = height(adding: block.height)
         blocks.append(block)
     }
 }
@@ -223,31 +280,78 @@ nonisolated enum Paginator {
             blocks += body.blocks
             blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
 
-            pages += paginate(blocks, partTitle: part.title, metrics: metrics)   // each part starts a new page
+            // Each part starts a new page. If its last page would be nearly empty, try again with
+            // every work box and writing area at its smallest, and keep that if it saves a page.
+            var partPages = paginate(blocks, partTitle: part.title, metrics: metrics)
+            if partPages.count > 1, let last = partPages.last,
+               last.usedHeight < metrics.contentHeight * 0.4 {
+                let tight = blocks.map { block -> PageBlock in
+                    var block = block
+                    block.stretch(by: -.greatestFiniteMagnitude, metrics: metrics)
+                    return block
+                }
+                let tighter = paginate(tight, partTitle: part.title, metrics: metrics)
+                if tighter.count < partPages.count { partPages = tighter }
+            }
+            for index in partPages.indices {
+                fill(&partPages[index], metrics: metrics)
+            }
+            pages += partPages
         }
         return PackLayout(pages: pages, skippedItems: skipped)
+    }
+
+    // Uses up a page's empty space: first taller work boxes and extra writing lines,
+    // shared out evenly, then a little more space between blocks.
+    // The score strip sits at the bottom of the page whatever is left (see blocks.css).
+    static func fill(_ page: inout LaidOutPage, metrics: BlockMetrics) {
+        for _ in 0..<3 {     // a few rounds, since a block that hits its limit leaves space for the rest
+            let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
+            let stretchy = page.blocks.indices.filter { page.blocks[$0].canGrow(metrics: metrics) }
+            guard spare >= 12, !stretchy.isEmpty else { break }
+            let each = spare / Double(stretchy.count)
+            for index in stretchy {
+                page.usedHeight += page.blocks[index].stretch(by: each, metrics: metrics)
+            }
+        }
+
+        let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
+        let gaps = Double(page.blocks.count - 1)
+        if gaps > 0, spare > 0 {
+            let extra = min(spare / gaps, metrics.maxExtraGap)
+            page.gap += extra
+            page.usedHeight += extra * gaps
+        }
     }
 
     // Places blocks top to bottom, starting a new page when the next one won't fit.
     static func paginate(_ blocks: [PageBlock], partTitle: String, metrics: BlockMetrics) -> [LaidOutPage] {
         var pages: [LaidOutPage] = []
-        var page = LaidOutPage(partTitle: partTitle)
+        var page = LaidOutPage(partTitle: partTitle, gap: metrics.gap)
 
-        for (index, block) in blocks.enumerated() {
+        for (index, original) in blocks.enumerated() {
+            var block = original
             var needed = block.height
             // Keep a section heading on the same page as its first question.
             if case .sectionBar = block.kind, index + 1 < blocks.count {
                 needed += metrics.gap + blocks[index + 1].height
             }
 
-            // A block taller than a whole page still goes on a fresh page;
-            // the safety net (shrinkOverflowingPages) scales that page down.
-            if page.height(adding: needed, gap: metrics.gap) > metrics.contentHeight && page.hasContent {
-                pages.append(page)
-                page = LaidOutPage(partTitle: partTitle)
-                page.add(PageBlock(.continued(title: partTitle), metrics: metrics), gap: metrics.gap)
+            let over = page.height(adding: needed) - metrics.contentHeight
+            if over > 0 && page.hasContent {
+                // Slightly too big? A smaller work box or fewer lines may let it stay on this page.
+                var smaller = block
+                if -smaller.stretch(by: -over, metrics: metrics) >= over {
+                    block = smaller
+                } else {
+                    // Otherwise start a new page. A block taller than a whole page still goes on a
+                    // fresh page; the safety net (shrinkOverflowingPages) scales that page down.
+                    pages.append(page)
+                    page = LaidOutPage(partTitle: partTitle, gap: metrics.gap)
+                    page.add(PageBlock(.continued(title: partTitle), metrics: metrics))
+                }
             }
-            page.add(block, gap: metrics.gap)
+            page.add(block)
         }
         pages.append(page)
         return pages
