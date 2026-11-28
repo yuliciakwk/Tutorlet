@@ -14,6 +14,16 @@ struct PackPlan: Codable {
     var buildingOn: String?
     var parts: [GeneratedPart]
     var mascot: String?            // engine v2: the character's name from mascots.json, or "none"
+    var coverWords: CoverWords?    // engine v2: the themed words on the title page
+}
+
+// Engine v2: the title page's themed words ("Ninja name", "My belt chart"…). All optional.
+struct CoverWords: Codable {
+    var nameLabel: String?         // "Ninja name"
+    var planHeading: String?       // "My belt chart"
+    var tagline: String?           // "Basics first, big ninja brain!"
+    var highlight: String?         // "NEW THIS WEEK: the double-double trick!"
+    var cheer: String?             // "Mistakes are how ninjas get strong. Every try counts!"
 }
 
 struct GeneratedPart: Codable {

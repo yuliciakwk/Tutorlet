@@ -13,6 +13,9 @@ nonisolated struct PageStyle: Equatable {
     var roomy = false                     // StudentNeeds: more space
     var reading = false                   // StudentNeeds: reading support (letter and word spacing)
 
+    // Game and cozy pages open each part with a full-width band, like the v1 designs.
+    var banded: Bool { skin == "game" || skin == "cozy" }
+
     // The <body> classes: the skin, plus "reading" for wider letter spacing.
     var bodyClass: String { "skin-\(skin)" + (reading ? " reading" : "") }
 

@@ -55,7 +55,9 @@ enum EngineV2Debug {
                                    summary: "Quick lesson and warm-up with negative numbers."),
                     CoverInfo.Part(label: "\(label) 2", title: signBingo.title, minutes: signBingo.minutes,
                                    summary: "Twelve sums, then find your answers on the bingo board.")],
-            buildingOn: "Last time we placed negative numbers on a number line. Today we add, subtract and multiply them."
+            buildingOn: "Last time we placed negative numbers on a number line. Today we add, subtract and multiply them.",
+            gradeLine: "Grade 7 Math", tagline: "Dive below zero!", highlight: "NEW TODAY: multiplying two negatives",
+            nameLabel: "Hero name", planHeading: "My mission log", cheer: "Every try makes you stronger. You've got this!"
         )
         return try await pdf(parts: [part, signBingo], title: "Engine v2 sample (\(skin))",
                              certificate: "Negative Numbers Champion", cover: cover, metrics: metrics)
@@ -66,7 +68,8 @@ enum EngineV2Debug {
             throw ContentError.unusable("no v2 pack yet: make one with the beta switch on first")
         }
         return try await pdf(parts: pack.parts, title: pack.plan.title, certificate: pack.plan.certificate,
-                             cover: WorksheetGeneratorV2.cover(for: pack.plan, level: student.level),
+                             cover: WorksheetGeneratorV2.cover(for: pack.plan, level: student.level,
+                                                               gradeLine: WorksheetGeneratorV2.gradeLine(student: student)),
                              metrics: WorksheetGeneratorV2.metrics(for: student, plan: pack.plan))
     }
 

@@ -53,7 +53,7 @@ enum WorksheetGeneratorV2 {
         progress("Laying out the pages…")
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
                                                        certificate: plan.certificate,
-                                                       cover: cover(for: plan, level: student.level),
+                                                       cover: cover(for: plan, level: student.level, gradeLine: gradeLine(student: student, lesson: lesson)),
                                                        metrics: metrics(for: student, plan: plan))
 
         #if DEBUG
@@ -180,7 +180,7 @@ enum WorksheetGeneratorV2 {
     // Under each part: the plan's short line for the student. Without one (older plans), Primary
     // and Intermediate students get just the titles, since the tutor's summary is too wordy for
     // them; Secondary students get the summary.
-    static func cover(for plan: PackPlan, level: String = "Intermediate") -> CoverInfo {
+    static func cover(for plan: PackPlan, level: String = "Intermediate", gradeLine: String? = nil) -> CoverInfo {
         let label = plan.partLabel ?? "Part"
         let parts = plan.parts.enumerated().map { index, part in
             let line = part.studentLine?.trimmingCharacters(in: .whitespaces)
@@ -189,8 +189,25 @@ enum WorksheetGeneratorV2 {
                                   summary: summary)
         }
         let building = plan.buildingOn?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = plan.coverWords
+        func clean(_ text: String?) -> String? {
+            let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (trimmed?.isEmpty ?? true) ? nil : trimmed
+        }
         return CoverInfo(title: plan.title, subtitle: plan.subtitle, parts: parts,
-                         buildingOn: (building?.isEmpty ?? true) ? nil : building)
+                         buildingOn: (building?.isEmpty ?? true) ? nil : building,
+                         gradeLine: gradeLine, tagline: clean(words?.tagline), highlight: clean(words?.highlight),
+                         nameLabel: clean(words?.nameLabel), planHeading: clean(words?.planHeading), cheer: clean(words?.cheer))
+    }
+
+    // "Grade 5 Math", from the profile and the lesson's subject.
+    static func gradeLine(student: Student, lesson: Lesson? = nil) -> String? {
+        let grade = student.grade.trimmingCharacters(in: .whitespaces)
+        guard !grade.isEmpty else { return nil }
+        let prefix = grade.lowercased().hasPrefix("grade") || grade.lowercased().hasPrefix("k") ? grade : "Grade \(grade)"
+        let subject = (lesson?.roadmapTopic?.track ?? (student.tracks.count == 1 ? student.tracks.first : nil))?.name
+            ?? student.subjects.split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) }
+        return [prefix, subject].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     // The sizes for the student's level and the look from their brief: the skin (plain only

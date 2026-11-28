@@ -52,6 +52,7 @@ nonisolated struct BlockMetrics: Equatable {
     var maxExtraLines = 3             // writing gets up to this many extra lines
     var maxExtraGap = 48.0            // then questions spread apart by up to this much
     var comfortableGap = 18.0         // beyond this, spare room becomes a "Working space" box instead
+    var bandHeight = 92.0             // game and cozy: the coloured band at the top of a part
     var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
     var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
     var sparsePage = 0.6              // a last page less full than this gets squeezed or trimmed
@@ -143,9 +144,10 @@ nonisolated struct BlockMetrics: Equatable {
         }
         switch kind {
         case .header(let title, _, _):
-            // title, 4 gap, minutes line, 8 padding, 2 border
-            return Double(lines(title, width: contentWidth, size: titleSize, bold: true)) * titleLine
-                + 4 + smallLine + 8 + 2
+            // Game and cozy: a band across the top of the page, from the paper's top edge (the
+            // page has no top margin then, so the band counts minus that margin).
+            if style.banded { return bandHeight - marginTop }
+            return plainHeaderHeight(title)
         case .continued:
             return smallLine + 6 + 1
         case .nameDate:
@@ -177,7 +179,7 @@ nonisolated struct BlockMetrics: Equatable {
         case .certificate, .cover:
             return contentHeight
         case .keyHeader:
-            return height(of: .header(title: "Answer key", minutes: 0, number: 0))
+            return plainHeaderHeight("Answer key")
         case .keyRow(let answers):
             return answers.map(keyCellHeight).max() ?? lineHeight
         case .keyNote(let note):
@@ -251,6 +253,11 @@ nonisolated struct BlockMetrics: Equatable {
         }
     }
 
+    // title, 4 gap, minutes line, 8 padding, 2 border
+    func plainHeaderHeight(_ title: String) -> Double {
+        Double(lines(title, width: contentWidth, size: titleSize, bold: true)) * titleLine + 4 + smallLine + 8 + 2
+    }
+
     // A row of hard sums: the sum, its work box, then the answer box.
     var workSumHeight: Double { lineHeight + 6 + workSmall + 6 + answerBoxHeight }
 
@@ -298,6 +305,12 @@ nonisolated struct CoverInfo: Equatable {
     var subtitle: String?
     var parts: [Part]
     var buildingOn: String?        // "Building on last time", when the plan has it
+    var gradeLine: String? = nil   // "Grade 5 Math"
+    var tagline: String? = nil     // "Basics first, big ninja brain!"
+    var highlight: String? = nil   // the "NEW THIS WEEK" pill
+    var nameLabel: String? = nil   // "Ninja name" (default "Name")
+    var planHeading: String? = nil // "My belt chart" (default "Today's plan")
+    var cheer: String? = nil       // the encouraging line at the bottom
 
     var totalMinutes: Int { parts.compactMap(\.minutes).reduce(0, +) }
 }

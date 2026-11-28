@@ -24,7 +24,7 @@ nonisolated enum BlockRenderer {
                          metrics: BlockMetrics = .standard,
                          includeAnswerKey: Bool = false) -> String {
         var pageList = layout.pages.enumerated().map { index, page in
-            pageHTML(page, footer: "Page \(index + 1) of \(layout.pages.count)", metrics: metrics)
+            pageHTML(page, footer: "Page \(index + 1) of \(layout.pages.count)", metrics: metrics, packTitle: title)
         }
         if includeAnswerKey {
             pageList += layout.keyPages.enumerated().map { index, page in
@@ -55,10 +55,20 @@ nonisolated enum BlockRenderer {
     // Each block sits in a box at least as tall as the paginator planned, so the page
     // looks exactly like the plan. If an estimate was too small, the box grows and pushes
     // the footer down, and the safety net catches it.
-    static func pageHTML(_ page: LaidOutPage, footer: String, metrics: BlockMetrics) -> String {
+    static func pageHTML(_ page: LaidOutPage, footer: String, metrics: BlockMetrics, packTitle: String = "") -> String {
+        // The title page and certificate fill the whole sheet; a part that opens with a band
+        // (game, cozy) has no top margin, so the band starts at the paper's edge.
+        var pageClass = "page"
+        switch page.blocks.first?.kind {
+        case .cover: pageClass += " fullpage coverpage"
+        case .certificate: pageClass += " fullpage certpage"
+        case .header where metrics.style.banded: pageClass += " banded"
+        default: break
+        }
         let blocks = page.blocks.enumerated().map { index, block in
             var kind = "blk"
             if case .scoreStrip = block.kind { kind += " blk-score" }      // sits at the bottom of the page
+            if case .header = block.kind, metrics.style.banded { kind += " blk-band" }
             var style = "min-height:\(px(block.height))"
             if page.extraSpace > 0 && page.spreadsAbove(index) {
                 style += ";margin-top:\(px((page.extraSpace * 10).rounded() / 10))"
@@ -66,9 +76,14 @@ nonisolated enum BlockRenderer {
             return "<div class=\"\(kind)\" style=\"\(style)\">"
                 + html(for: block.kind, stretch: block.stretch, metrics: metrics) + "</div>"
         }.joined()
+        if pageClass.contains("fullpage") {
+            return "<section class=\"\(pageClass)\"><div class=\"content\">\(blocks)</div></section>"
+        }
+        let left = packTitle.isEmpty || packTitle == page.partTitle
+            ? escape(page.partTitle) : "<b>\(escape(packTitle))</b> · \(escape(page.partTitle))"
         return """
-        <section class="page"><div class="content" style="\(contentStyle(page, metrics: metrics))">\(blocks)</div>\
-        <div class="footer"><span>\(escape(page.partTitle))</span><span>\(footer)</span></div></section>
+        <section class="\(pageClass)"><div class="content" style="\(contentStyle(page, metrics: metrics))">\(blocks)</div>\
+        <div class="footer"><span>\(left)</span><span>\(footer)</span></div></section>
         """
     }
 
@@ -79,6 +94,8 @@ nonisolated enum BlockRenderer {
     // Blocks with fixed heights (name and date, sums, score strip…) return nil.
     static func measureKey(_ kind: PageBlock.Kind, metrics: BlockMetrics) -> String? {
         switch kind {
+        case .header where metrics.style.banded:
+            return nil                // a fixed-height band
         case .header, .lesson, .sectionBar, .tip, .keyHeader, .keyNote, .bingo:
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
@@ -122,6 +139,9 @@ nonisolated enum BlockRenderer {
     // `stretch` is how much taller (or shorter) the paginator made a work box or writing area.
     static func html(for kind: PageBlock.Kind, stretch: Double = 0, metrics: BlockMetrics) -> String {
         switch kind {
+        case .header(let title, let minutes, let number) where metrics.style.banded:
+            return bandHTML(title: title, minutes: minutes, number: number, metrics: metrics)
+
         case .header(let title, let minutes, let number):
             // The badge ("LEVEL 2") only shows in the game skin.
             let badge = "<div class=\"badge\"><small>\(escape(metrics.style.partLabel.uppercased()))</small><b>\(number)</b></div>"
@@ -203,20 +223,11 @@ nonisolated enum BlockRenderer {
             return "<div class=\"scratch\" style=\"height:\(px(height.rounded(.down)))\"><span>Working space</span></div>"
 
         case .certificate(let title, let packTitle, let tutor):
-            return """
-            <div class="cert"><div class="cert-in">\
-            <div class="ct-label">Certificate of achievement</div>\
-            \(metrics.style.mascot.map { "<div class=\"cert-mascot\">\($0)</div>" } ?? "<svg class=\"cert-star\"><use href=\"#star\"/></svg>")\
-            <h1>\(escape(title))</h1>\
-            <p class="ct-to">Awarded to</p><div class="ct-line"></div>\
-            <p class="ct-for">for finishing <b>\(escape(packTitle))</b></p>\
-            <div class="ct-sign"><div><span class="sig">\(escape(tutor))</span><small>Tutor</small></div>\
-            <div><span class="sig"></span><small>Date</small></div></div>\
-            </div></div>
-            """
+            return certificateHTML(title: title, packTitle: packTitle, tutor: tutor, metrics: metrics)
 
         case .cover(let cover):
-            return coverHTML(cover, mascot: metrics.style.mascot)
+            return metrics.style.banded ? posterCoverHTML(cover, metrics: metrics)
+                : coverHTML(cover, mascot: metrics.style.mascot)
 
         case .keyHeader(let packTitle):
             return "<div class=\"hdr key\"><div class=\"htext\"><h1>Answer key</h1>"
@@ -429,6 +440,89 @@ nonisolated enum BlockRenderer {
             + "</div>"
     }
 
+    // MARK: - The v1-style pieces: part band, poster title page, certificate
+
+    // The colour slot for part n: c1…c4, round and round.
+    static func slot(_ number: Int) -> String { "c\((max(number, 1) - 1) % 4 + 1)" }
+
+    // A part's band across the top of its first page: soft circles, the level badge, the
+    // title, the minutes tag, and (cozy) the character in a circle.
+    static func bandHTML(title: String, minutes: Int, number: Int, metrics: BlockMetrics) -> String {
+        let style = metrics.style
+        let clock = style.timed ? "<p>My time <span class=\"tline\"></span> min</p>" : ""
+        let ring = style.skin == "cozy" ? (style.mascot.map { "<div class=\"ring\">\($0)</div>" } ?? "") : ""
+        let tag = style.skin == "cozy" && style.mascot != nil ? "" : "<div class=\"tag\">\(minutes) MIN</div>"
+        let chip = style.skin == "cozy" ? "<span class=\"chap\">\(escape(style.partLabel.uppercased())) \(number) · \(minutes) MIN</span>" : ""
+        let badge = style.skin == "game"
+            ? "<div class=\"badge\"><small>\(escape(style.partLabel.uppercased()))</small><b>\(number)</b></div>" : ""
+        return "<div class=\"pband \(slot(number))\">"
+            + "<i class=\"dot\" style=\"width:160px;height:160px;right:-40px;top:-70px\"></i>"
+            + "<i class=\"dot\" style=\"width:66px;height:66px;right:170px;bottom:-34px\"></i>"
+            + badge + "<div class=\"text\">\(chip)<h1>\(escape(title))</h1>\(clock)</div>" + tag + ring + "</div>"
+    }
+
+    // The title page, after the v1 Game and Cozy covers: a big two-tone title on a band
+    // with sparkles and the character, then the name box, the plan as coloured cards with
+    // stars to colour, and a cheer at the bottom.
+    static func posterCoverHTML(_ cover: CoverInfo, metrics: BlockMetrics) -> String {
+        let style = metrics.style
+        var words = cover.title.uppercased().split(separator: " ").map(String.init)
+        let last = words.count > 1 ? words.removeLast() : ""
+        let longest = ([words.joined(separator: " "), last].map(\.count).max() ?? 0)
+        let size = longest > 16 ? 34 : longest > 11 ? 42 : 50
+        let title = "<div class=\"cv-title\" style=\"font-size:\(size)px\">\(escape(words.joined(separator: " ")))"
+            + (last.isEmpty ? "" : "<span>\(escape(last))</span>") + "</div>"
+        let line2 = [cover.gradeLine, cover.tagline].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        let sparks = [("left:40px;top:58px", 13), ("left:330px;top:34px", 11), ("right:44px;top:30px", 12), ("left:250px;bottom:30px", 10)]
+            .map { "<span class=\"spark\" style=\"\($0.0);font-size:\($0.1)px\">✦</span>" }.joined()
+        let hero = "<div class=\"cv-hero\">"
+            + "<i class=\"dot\" style=\"width:150px;height:150px;left:-50px;top:-60px\"></i>"
+            + "<i class=\"dot\" style=\"width:170px;height:170px;right:-40px;bottom:-80px\"></i>" + sparks
+            + "<div class=\"cv-words\">" + title
+            + (cover.subtitle.map { "<p class=\"l1\">\(escape($0))</p>" } ?? "")
+            + (line2.isEmpty ? "" : "<p class=\"l2\">\(escape(line2))</p>")
+            + (cover.highlight.map { "<div class=\"new\">\(escape($0))</div>" } ?? "") + "</div>"
+            + (style.mascot.map { "<div class=\"cv-char\">\($0)</div>" } ?? "") + "</div>"
+
+        let icon = style.icons == "hearts" ? "heart" : "star"
+        let stars = String(repeating: "<svg class=\"icon\"><use href=\"#\(icon)\"/></svg>", count: 3)
+        let stages = cover.parts.enumerated().map { index, part in
+            let detail = [part.minutes.map { "\($0) min" }, part.summary].compactMap { $0 }.joined(separator: "  ·  ")
+            return "<div class=\"stage \(slot(index + 1))\"><span class=\"num\">\(index + 1)</span>"
+                + "<div class=\"st\"><h4>\(escape(part.title))</h4><p>\(escape(detail))</p></div>"
+                + "<div class=\"stars\">\(stars)</div></div>"
+        }.joined()
+        let minutes = cover.totalMinutes > 0 ? " (\(cover.totalMinutes) minutes)" : ""
+        let building = cover.buildingOn.map {
+            "<div class=\"cv-build\"><span class=\"tab\">BUILDING ON LAST TIME</span><p>\(escape($0))</p></div>"
+        } ?? ""
+        let body = "<div class=\"cv-body\">"
+            + "<div class=\"namebox\">\(escape(cover.nameLabel ?? "Name")): <span></span></div>"
+            + "<h3>\(escape(cover.planHeading ?? "Today's plan"))\(minutes)</h3>"
+            + "<div class=\"stages\">\(stages)</div>" + building
+            + (cover.cheer.map { "<p class=\"cv-cheer\">\(escape($0))</p>" } ?? "") + "</div>"
+        // Five or more parts: a shorter band and tighter cards, so it all fits on one page.
+        return "<div class=\"poster\(cover.parts.count > 4 ? " compact" : "")\">" + hero + body + "</div>"
+    }
+
+    // The certificate, after the v1 design: a double border, twinkles, the character (or a
+    // big star holding the award), the name line, five stars, and date and tutor lines.
+    static func certificateHTML(title: String, packTitle: String, tutor: String, metrics: BlockMetrics) -> String {
+        let star = "<path d=\"M12 1.8l3.05 6.55 7.15.82-5.3 4.86 1.45 7.07L12 17.55l-6.35 3.55 1.45-7.07-5.3-4.86 7.15-.82z\"/>"
+        let twinkles = [("left:30px;top:44px", 22), ("left:120px;top:20px", 16), ("right:30px;top:44px", 22), ("right:120px;top:20px", 16)]
+            .map { "<svg class=\"twinkle\" viewBox=\"0 0 24 24\" style=\"\($0.0);width:\($0.1)px;height:\($0.1)px\">\(star)</svg>" }.joined()
+        let medal = metrics.style.mascot.map { "<div class=\"medal\">\($0)</div><h2>\(escape(title))</h2>" }
+            ?? "<div class=\"medal star\"><svg viewBox=\"0 0 24 24\">\(star)</svg><span>\(escape(title))</span></div>"
+        let five = String(repeating: "<svg viewBox=\"0 0 24 24\">\(star)</svg>", count: 5)
+        return "<div class=\"cert2\">" + twinkles
+            + "<h1>Certificate</h1><small>of awesomeness</small>" + medal
+            + "<p class=\"to\">This certificate proudly belongs to</p><div class=\"name\"></div>"
+            + "<p class=\"for\">for finishing <b>\(escape(packTitle))</b></p>"
+            + "<div class=\"stars\">\(five)</div>"
+            + "<div class=\"sign\"><span>Date:</span><i></i><span>Tutor:</span><i>\(escape(tutor))</i></div>"
+            + "</div>"
+    }
+
     // Five rating icons in the brief's choice: stars, hearts, faces (unhappy to happy) or 1–5.
     static func ratingIcons(_ icons: String) -> String {
         (1...5).map { index in
@@ -462,7 +556,7 @@ nonisolated enum BlockRenderer {
             ("sum-row", m.sumRowHeight), ("vsum", m.verticalSumHeight),
             ("chip-h", m.chipHeight), ("chip-gap", m.chipGap), ("chip-row-gap", m.chipRowGap),
             ("fill-line", m.fillLine), ("write-line", m.writingLine), ("score-h", m.scoreStripHeight),
-            ("bingo-cell", m.bingoCell),
+            ("bingo-cell", m.bingoCell), ("band-h", m.bandHeight),
         ]
         return values
             .map { "--\($0.0):\(px($0.1))" }

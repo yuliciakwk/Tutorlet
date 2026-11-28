@@ -325,3 +325,150 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 .wcard { flex: 0 0 calc(50% - 8px); min-width: 0; }
 .wq { display: flex; align-items: center; height: var(--lh); font-size: var(--fs-sum); line-height: var(--lh); }
 .wq .n { width: var(--num-w); flex: none; font-weight: 700; color: var(--accent); }
+
+/* =====================================================================
+   The v1 look, for game and cozy packs: a coloured band opening each part,
+   a poster title page, and the certificate. Colour slots c1–c4 per part.
+   ===================================================================== */
+
+.c1 { --c: var(--c1); } .c2 { --c: var(--c2); } .c3 { --c: var(--c3); } .c4 { --c: var(--c4); }
+.dot { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .15); }
+
+/* Part band: from the paper's top edge, across the full width */
+.page.banded { padding-top: 0; }
+.page.banded .content { min-height: calc(var(--content-h) + var(--m-top)); }
+.blk-band { margin: 0 calc(-1 * var(--m-side)); }
+.pband {
+  position: relative; height: var(--band-h); overflow: hidden;
+  display: flex; align-items: center; gap: 14px; padding: 0 var(--m-side);
+  background: var(--c); color: #FFFFFF;
+}
+.pband .text { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.pband h1 { font-family: var(--head-font); font-size: 23px; line-height: 27px; font-weight: 700; }
+.pband p { margin-top: 3px; font-size: 11px; line-height: 15px; font-weight: 500; opacity: .92; }
+.pband .badge {
+  position: relative; z-index: 1; flex: none; width: 58px; height: 58px; border-radius: 50%;
+  background: #FFFFFF; color: var(--c); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+}
+.pband .badge small { font-size: 7px; font-weight: 700; letter-spacing: .06em; }
+.pband .badge b { font-size: 26px; font-weight: 800; }
+.pband .tag {
+  position: absolute; top: 12px; right: var(--m-side); z-index: 1;
+  background: #FFFFFF; color: var(--c); font-size: 8px; font-weight: 700; letter-spacing: .04em;
+  padding: 4px 14px; border-radius: 999px;
+}
+/* Cozy: a pale band, dark text, a chapter pill and the character in a circle */
+.skin-cozy .pband { background: color-mix(in srgb, var(--c) 15%, #FFFFFF); color: var(--ink); }
+.skin-cozy .pband p { color: var(--muted); opacity: 1; }
+.skin-cozy .pband .dot { background: color-mix(in srgb, var(--c) 18%, #FFFFFF); }
+.chap {
+  display: inline-block; margin-bottom: 6px; padding: 4px 12px; border-radius: 999px;
+  background: var(--c); color: #FFFFFF; font-size: 8px; font-weight: 700; letter-spacing: .06em;
+}
+.ring {
+  position: relative; z-index: 1; flex: none; width: 76px; height: 76px; border-radius: 50%; overflow: hidden;
+  background: color-mix(in srgb, var(--c) 22%, #FFFFFF); display: flex; align-items: flex-end; justify-content: center;
+}
+.ring svg { width: 56px; height: auto; margin-bottom: -8px; }
+
+/* Full pages: title page and certificate fill the sheet, with no margins or footer */
+.page.fullpage { padding: 0; }
+.page.fullpage .content { min-height: var(--page-h); gap: 0; }
+.page.fullpage .blk { flex: 1; display: flex; flex-direction: column; }
+
+/* Poster title page */
+.poster { flex: 1; display: flex; flex-direction: column; }
+.cv-hero {
+  position: relative; flex: none; height: 300px; overflow: hidden;
+  background: var(--band); color: #FFFFFF; padding: 50px 40px 0;
+  display: flex; gap: 20px;
+}
+.cv-words { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.cv-title { font-family: var(--head-font); font-weight: 800; line-height: .98; letter-spacing: -.01em; }
+.cv-title span { display: block; color: var(--accent); }
+.cv-hero .l1 { margin-top: 16px; font-size: 12.5px; line-height: 17px; font-weight: 600; }
+.cv-hero .l2 { margin-top: 2px; font-size: 11px; line-height: 15px; font-weight: 500; opacity: .82; }
+.cv-hero .new {
+  display: inline-block; margin-top: 16px; padding: 6px 16px; border-radius: 999px;
+  background: var(--accent); color: var(--ink); font-size: 9px; font-weight: 700;
+}
+.cv-char {
+  position: relative; z-index: 1; flex: none; width: 150px; height: 150px; margin-top: 6px; border-radius: 50%;
+  border: 10px solid rgba(255, 255, 255, .14); display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+}
+.cv-char svg { width: 104px; height: auto; margin-bottom: -6px; }
+.spark { position: absolute; z-index: 1; color: #FFFFFF; opacity: .9; }
+.cv-body {
+  flex: 1; display: flex; flex-direction: column; gap: 10px;
+  padding: 18px 40px 22px; background: color-mix(in srgb, var(--accent) 6%, #FFFDF8);
+}
+.namebox {
+  display: flex; align-items: flex-end; gap: 10px; padding: 11px 18px; border-radius: var(--radius);
+  border: 2px solid var(--band); background: #FFFFFF; font-size: 13px; font-weight: 700; color: var(--band);
+}
+.namebox span { flex: 1; height: 14px; border-bottom: 1.2px solid var(--ink); }
+.cv-body h3 { margin-top: 6px; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--band); }
+.stages { display: flex; flex-direction: column; gap: 8px; }
+.stage {
+  display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-radius: var(--radius);
+  border: 2px solid var(--c); background: #FFFFFF;
+}
+.stage .num {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700;
+}
+.stage .st { flex: 1; min-width: 0; }
+.stage h4 { font-size: 12.5px; line-height: 17px; font-weight: 700; }
+.stage p { margin-top: 1px; font-size: 9px; line-height: 13px; color: var(--muted); }
+.stage .stars { display: flex; gap: 2px; color: var(--c); }
+.stage .stars .icon { width: 22px; height: 22px; }
+.cv-build { position: relative; margin-top: 8px; padding: 14px 16px 10px; border-radius: var(--radius); border: 1.5px solid var(--accent); background: #FFFFFF; }
+.cv-build .tab {
+  position: absolute; top: -8px; left: 14px; padding: 2px 10px; border-radius: 999px;
+  background: var(--accent); color: var(--ink); font-size: 7.5px; font-weight: 700; letter-spacing: .06em;
+}
+.cv-build p { font-size: 10.5px; line-height: 15px; }
+.cv-cheer { margin-top: auto; text-align: center; font-size: 9.5px; color: var(--muted); }
+/* Cozy: a pale band with dark text */
+.skin-cozy .cv-hero { background: color-mix(in srgb, var(--band) 16%, #FFFFFF); color: var(--ink); }
+.skin-cozy .cv-title { color: var(--band); }
+.skin-cozy .cv-hero .dot { background: color-mix(in srgb, var(--band) 10%, #FFFFFF); }
+.skin-cozy .spark { color: var(--accent); }
+.skin-cozy .cv-char { border-color: #FFFFFF; background: #FFFFFF; }
+
+/* Certificate */
+.cert2 {
+  position: relative; flex: 1; margin: 24px; padding: 38px 44px 34px; border: 10px solid var(--accent); border-radius: 30px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: color-mix(in srgb, var(--accent) 6%, #FFFDF6);
+}
+.cert2::after { content: ""; position: absolute; inset: 8px; border: 2.5px solid var(--band); border-radius: 20px; pointer-events: none; }
+.cert2 .twinkle { position: absolute; }
+.cert2 .twinkle path { fill: var(--accent); }
+.cert2 h1 { font-family: var(--head-font); font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--band); white-space: nowrap; }
+.cert2 small { display: block; margin-top: 8px; font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.cert2 .medal {
+  width: 170px; height: 170px; margin-top: 26px; border-radius: 50%; overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 30%, #FFFFFF); border: 4px solid var(--accent);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.cert2 .medal > svg { width: 126px; height: auto; }
+.cert2 .medal.star { position: relative; border: none; background: none; border-radius: 0; align-items: center; overflow: visible; }
+.cert2 .medal.star svg { position: absolute; inset: 0; width: 170px; height: 170px; }
+.cert2 .medal.star path { fill: var(--accent); stroke: #3A3347; stroke-width: .45; stroke-linejoin: round; }
+.cert2 .medal.star span { position: relative; top: 6px; width: 76px; font-size: 11px; font-weight: 800; line-height: 1.2; text-transform: uppercase; color: #3A3347; }
+.cert2 h2 { margin-top: 16px; font-size: 26px; line-height: 1.15; font-weight: 800; color: var(--band); }
+.cert2 .to { margin-top: 14px; font-size: 13px; font-weight: 500; }
+.cert2 .name { flex: none; width: 340px; height: 44px; border-bottom: 2px solid var(--ink); }
+.cert2 .for { margin-top: 16px; max-width: 380px; font-size: 13px; line-height: 1.55; font-weight: 500; }
+.cert2 .stars { display: flex; gap: 8px; margin-top: 18px; }
+.cert2 .stars svg { width: 40px; height: 40px; }
+.cert2 .stars path { fill: var(--accent); stroke: #3A3347; stroke-width: 1; }
+.cert2 .sign { display: flex; align-items: flex-end; gap: 12px; margin-top: 26px; font-size: 12px; font-weight: 700; }
+.cert2 .sign i { width: 130px; margin-right: 24px; border-bottom: 1.5px solid var(--ink); font-style: normal; font-weight: 500; }
+.skin-plain .cert2, .skin-plain .cert2::after { border-color: var(--ink); background: #FFFFFF; }
+.poster.compact .cv-hero { height: 240px; padding-top: 38px; }
+.poster.compact .cv-char { width: 136px; height: 136px; }
+.poster.compact .cv-body { gap: 8px; padding-top: 16px; }
+.poster.compact .stages { gap: 6px; }
+.poster.compact .stage { padding: 5px 14px; }
