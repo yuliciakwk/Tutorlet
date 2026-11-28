@@ -32,7 +32,7 @@ enum EngineV2Debug {
         )
         var metrics = BlockMetrics.forLevel(level)
         metrics.style = PageStyle.make(skin: skin, planPalette: nil, colorLevel: "bright",
-                                       icons: ["plain": "stars", "classic": "circles", "cozy": "hearts", "game": "faces"][skin] ?? "stars",
+                                       icons: ["plain": "stars", "classic": "circles", "cozy": "stars", "game": "faces"][skin] ?? "stars",
                                        partLabel: skin == "game" ? "Level" : "Part")
         return try await pdf(parts: [part, signBingo], title: "Engine v2 sample (\(skin))",
                              certificate: "Negative Numbers Champion", metrics: metrics)

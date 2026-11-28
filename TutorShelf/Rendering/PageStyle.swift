@@ -28,8 +28,8 @@ nonisolated struct PageStyle: Equatable {
                     "--c1": "#111111", "--c2": "#111111", "--c3": "#111111", "--c4": "#111111"],
         "classic": ["--accent": "#3B4A8C", "--band": "#3B4A8C",
                     "--c1": "#3B4A8C", "--c2": "#2F7A6B", "--c3": "#A3532E", "--c4": "#6B4C9A"],
-        "cozy":    ["--accent": "#C4566E", "--band": "#C4566E",
-                    "--c1": "#C4566E", "--c2": "#D98A3D", "--c3": "#4E9C8A", "--c4": "#7A6CC4"],
+        "cozy":    ["--accent": "#2E8C85", "--band": "#2E8C85",          // warm teal, soft orange, sage, dusty blue
+                    "--c1": "#2E8C85", "--c2": "#D98A3D", "--c3": "#6E9B5E", "--c4": "#5C7FB0"],
         "game":    ["--accent": "#5B3FD0", "--band": "#5B3FD0",
                     "--c1": "#5B3FD0", "--c2": "#E0457B", "--c3": "#1E9E6A", "--c4": "#F08A00"],
     ]
