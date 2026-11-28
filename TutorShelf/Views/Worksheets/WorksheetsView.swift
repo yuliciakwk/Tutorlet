@@ -89,6 +89,20 @@ struct WorksheetList: View {
             }
             .buttonStyle(.bordered)
 
+            // The M1 and M6 checks (decoding, math answers, word-problem flags), printed in the
+            // Xcode console. The same checks as the preview in PackContentSample.swift.
+            Button {
+                let checks = EngineV2Check.run()
+                for check in checks {
+                    print("\(check.passed ? "✅" : "❌") \(check.name)\(check.detail.isEmpty ? "" : " — \(check.detail)")")
+                }
+                let failed = checks.filter { !$0.passed }.count
+                print(failed == 0 ? "✅ All \(checks.count) engine checks pass" : "❌ \(failed) of \(checks.count) engine checks failed")
+            } label: {
+                Text("Run engine v2 checks").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
             // Lays out the last v2 pack again with the current code. No Claude calls, so it's free.
             Button {
                 Task {
