@@ -255,9 +255,10 @@ nonisolated enum EngineV2Check {
         }
         checks.append(compare("M6: check sums", sums, ["14", "21", "7", "6", "15", "30"]))
 
-        // Area model: split by place value, and the key shows each part.
+        // Area model: split by place value, and the key lists the cells row by row as they sit
+        // in the grid (top row 10 × 30, 10 × 2, then 4 × 30, 4 × 2).
         let area = AreaModel(a: 32, b: 14, prompt: "")
-        checks.append(compare("Area model 32 × 14", [MathEngine.solve(area)], ["448 (300 + 120 + 20 + 8)"]))
+        checks.append(compare("Area model 32 × 14", [MathEngine.solve(area)], ["448 (300 + 20 + 120 + 8)"]))
         let split = [345, 305, 7].map { number in
             MathEngine.placeValueParts(number).map { String($0) }.joined(separator: " + ")
         }
