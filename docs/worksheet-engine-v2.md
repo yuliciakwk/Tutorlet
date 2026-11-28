@@ -143,10 +143,17 @@ Changed (small):
   A debug button renders the sample part to a PDF. Check: pages fit, nothing overlaps.
 - [ ] **M3 Content step behind the switch.** `content-prompt.txt`, `WorksheetGeneratorV2`, the toggle.
   Check: a real pack in under 45 s, `⏱` lines in the console.
+  The prompt tells Claude to put every calculation the app can do in an `arithmetic` item (whole numbers
+  only until M6), and only use `short`/`word` for answers the app can't compute.
 - [ ] **M4 Answer key + student/tutor copies.**
 - [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate.
-- [ ] **M6 Skins:** classic, cozy, game; colour levels; age sizing.
-- [ ] **M7 Make v2 the default**, then remove v1.
+- [ ] **M6 More math the app computes.** New item types, each a `ContentItem` case plus a `MathEngine.solve`:
+  `decimal` (2.5 + 1.3, using `Decimal`), `fraction` (1/2 + 1/4 = 3/4, simplified), `round` (4,682 to the
+  nearest 100), `fractionOf` (1/4 of 12). Optional `check` on word problems (e.g. `"4000 × 100"`): the app
+  computes it and flags a mismatch with Claude's answer. Prompt updated to use them.
+  Check: sample items for each type give the right answers; a word problem with a wrong answer is flagged.
+- [ ] **M7 Skins:** classic, cozy, game; colour levels; age sizing.
+- [ ] **M8 Make v2 the default**, then remove v1.
 
 ## Later (not part of this plan)
 
