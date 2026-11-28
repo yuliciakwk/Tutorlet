@@ -165,13 +165,13 @@ nonisolated enum BlockRenderer {
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
 
         case .bingo(let board):
-            let squares = board.squares.map { "<div class=\"bcell\">\(escape($0))</div>" }.joined()
-            let steps = BingoBuilder.howToPlay(for: board).map { "<li>\(escape($0))</li>" }.joined()
-            return "<div class=\"bgame\">"
-                + "<div class=\"bside\"><div class=\"blabel\">My board</div>"
+            let squares = board.squares.map { square in
+                square == BingoBuilder.free
+                    ? "<div class=\"bcell free\"><svg class=\"icon\"><use href=\"#star\"/></svg>FREE</div>"
+                    : "<div class=\"bcell\">\(escape(square))</div>"
+            }.joined()
+            return "<div class=\"bgame\"><p class=\"bcap\">\(escape(BingoBuilder.caption(for: board)))</p>"
                 + "<div class=\"bboard\" style=\"grid-template-columns:repeat(\(board.size),52px)\">\(squares)</div></div>"
-                + "<div class=\"howto\"><div class=\"blabel\">How to play</div><ol>\(steps)</ol></div>"
-                + "</div>"
 
         case .keyNote(let note):
             return "<p class=\"knote\">\(escape(note))</p>"

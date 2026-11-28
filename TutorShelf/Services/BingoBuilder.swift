@@ -1,22 +1,22 @@
 import Foundation
 
-// Engine v2: bingo as one activity, like the v1 sheets: a 4 × 4 board and "How to play" at the
-// top of the part, with the part's questions underneath as the calls. The board holds up to 12
-// of the answers plus decoys: wrong answers a student could easily get (a flipped sign, the
-// wrong operation, off by one), so circling a decoy shows a mistake.
+// Engine v2: bingo as one activity, like the v1 sheets: a board at the top of the part, with the
+// part's questions underneath as the calls. 3 × 3 for a small part, 5 × 5 (FREE in the middle)
+// for a bigger one. Besides the answers, the board has decoys: wrong answers a student could
+// easily get (a flipped sign, the wrong operation, off by one), so circling a decoy shows a mistake.
 
 nonisolated struct BingoBoard: Equatable {
-    var size: Int                  // squares across (4)
-    var squares: [String]          // row by row
+    var size: Int                  // squares across: 3 or 5
+    var squares: [String]          // row by row; "FREE" in the middle of a 5 × 5 board
     var decoys: [String]           // the wrong answers on the board, for the answer key
     var questions: [Int]           // the questions whose answers are on the board
     var coversEveryQuestion: Bool  // false when some answers didn't fit (too many, or too long)
 }
 
 nonisolated enum BingoBuilder {
-    static let size = 4
-    static let mostAnswers = 12       // the rest of the 16 squares are decoys (at least 4)
-    static let fewestAnswers = 8      // below this, no bingo
+    static let free = "FREE"
+    static let bigBoardFrom = 12      // this many answers or more: 5 × 5, otherwise 3 × 3
+    static let fewestAnswers = 6      // below this, no bingo
     static let longestAnswer = 8      // longer answers don't fit a square
 
     // nil when the part has too few short number answers. The same part always gets the
@@ -29,32 +29,29 @@ nonisolated enum BingoBuilder {
         let numbers = real.filter { number($0) != nil }.count
         guard numbers * 4 >= real.count * 3 else { return nil }
 
-        let realCount = min(real.count, mostAnswers)
-        let squares = size * size
+        // 3 × 3: up to 7 answers and at least 2 decoys. 5 × 5: up to 18 answers, at least 6 decoys, FREE.
+        let size = real.count >= bigBoardFrom ? 5 : 3
+        let squares = size == 5 ? 24 : 9
+        let realCount = min(real.count, size == 5 ? 18 : 7)
         let pool = decoys(for: part, avoiding: Set(real))
         guard pool.count >= squares - realCount else { return nil }
 
         let chosenDecoys = Array(pool.prefix(squares - realCount))
         var picked = Array(real.prefix(realCount)) + chosenDecoys
         shuffle(&picked, seed: part.title)
+        if size == 5 { picked.insert(free, at: 12) }
         let questions = candidates.prefix(realCount).flatMap(\.questions).sorted()
         let questionCount = Paginator.keyAnswers(for: part).count
         return BingoBoard(size: size, squares: picked, decoys: chosenDecoys, questions: questions,
                           coversEveryQuestion: questions.count == questionCount)
     }
 
-    // The "How to play" steps, in plain words.
-    static func howToPlay(for board: BingoBoard) -> [String] {
-        let check = board.coversEveryQuestion
-            ? "Can't find your answer? Check your working: every answer is on the board."
-            : "Only questions \(ranges(board.questions)) are on the board."
-        return [
-            "Work out each question below and write the answer in its box.",
-            "Find your answer on the board and circle it.",
-            check,
-            "Careful: some squares are wrong answers!",
-            "Four in a row (across, down or corner to corner) wins. Shout BINGO!",
-        ]
+    // The one line above the board. Names the questions when not every answer fits, so a
+    // student who can't find an answer knows it isn't meant to be there.
+    static func caption(for board: BingoBoard) -> String {
+        let inARow = board.size == 5 ? "Five" : "Three"
+        let which = board.coversEveryQuestion ? "" : " (questions \(ranges(board.questions)))"
+        return "Circle your answers\(which) on the board. \(inARow) in a row wins!"
     }
 
     // [1, 2, 3, 4, 7, 9, 10] → "1–4, 7 and 9–10"

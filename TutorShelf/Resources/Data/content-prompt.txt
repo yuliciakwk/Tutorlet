@@ -18,7 +18,7 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
 
 "lesson" is optional. Include it when this part teaches something new; leave it out for warm-ups, practice and review parts.
 
-"bingo": true turns this part into a bingo game: the app puts a 4 × 4 board (its answers plus decoys) at the top, and this part's questions become the calls. Keep a bingo part to 8–12 quick questions with different number answers, in one section. Use it only in math, for a quick-answer practice part with at least 8 different number answers, when the design brief is playful or its reward is bingo, and in at most one part of the pack. Otherwise false (always false for English, science and other subjects).
+"bingo": true turns this part into a bingo game: the app puts a board (its answers plus decoys) at the top, and this part's questions become the calls. Write either 6–7 quick questions (a 3 × 3 board) or 12–18 (a 5 × 5 board), all with different number answers, in one section. Use it only in math, for a quick-answer practice part, when the design brief is playful or its reward is bingo, and in at most one part of the pack. Otherwise false (always false for English, science and other subjects).
 
 ### Items (the "type" field decides which)
 

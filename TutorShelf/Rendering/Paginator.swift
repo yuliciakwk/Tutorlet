@@ -43,7 +43,7 @@ nonisolated struct BlockMetrics: Equatable {
     var numberLineHeight = 44.0       // the drawn number line
     var tenFrameHeight = 54.0         // a 2 × 5 frame of 26pt squares
     var barModelHeight = 62.0         // two rows of bars
-    var bingoCell = 46.0              // bingo board: each square this tall (4 × 4, 6pt apart)
+    var bingoCell = 46.0              // bingo board: each square this tall, 6pt apart
 
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
@@ -127,8 +127,8 @@ nonisolated struct BlockMetrics: Equatable {
         case .scoreStrip:
             return scoreStripHeight
         case .bingo(let board):
-            // "My board" label, then the squares; the "How to play" box beside it is measured.
-            return smallLine + 4 + Double(board.size) * bingoCell + Double(board.size - 1) * 6
+            // The line above it, then the squares. (Measured too, in case the line wraps.)
+            return smallLine + 6 + Double(board.size) * bingoCell + Double(board.size - 1) * 6
         case .certificate:
             return contentHeight
         case .keyHeader:
@@ -244,7 +244,7 @@ nonisolated struct PageBlock: Equatable {
         case question(number: Int, item: ContentItem)
         case tip(TipBox)
         case scoreStrip(questions: Int)
-        case bingo(BingoBoard)                         // the board and "How to play", side by side
+        case bingo(BingoBoard)                         // one line, then the board (3 × 3 or 5 × 5)
         case certificate(title: String, packTitle: String, tutor: String)   // a page of its own
         case keyHeader(packTitle: String)              // first answer-key page
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
