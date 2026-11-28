@@ -472,3 +472,10 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 .poster.compact .cv-body { gap: 8px; padding-top: 16px; }
 .poster.compact .stages { gap: 6px; }
 .poster.compact .stage { padding: 5px 14px; }
+
+/* Decoration by playfulness (PageStyle.deco): 1 keeps the bands and cards but no sparkles or circles */
+.deco-1 .spark, .deco-1 .dot { display: none; }
+.stage .stars .rate-num {
+  width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--c);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+}

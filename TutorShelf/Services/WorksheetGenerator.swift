@@ -24,6 +24,9 @@ struct CoverWords: Codable {
     var tagline: String?           // "Basics first, big ninja brain!"
     var highlight: String?         // "NEW THIS WEEK: the double-double trick!"
     var cheer: String?             // "Mistakes are how ninjas get strong. Every try counts!"
+    var tipLabel: String?          // "Ninja check" (instead of "Tip")
+    var lessonLabel: String?       // "Sensei says" (instead of "Quick lesson")
+    var scoreLabel: String?        // "Ninja power" (instead of "How did it go?")
 }
 
 struct GeneratedPart: Codable {

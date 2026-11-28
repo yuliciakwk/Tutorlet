@@ -47,6 +47,12 @@ enum EngineV2Debug {
             metrics.style.mascot = Mascots.svg(skin == "game" ? "hero" : "owl")
         }
         metrics.style.timed = skin == "game"          // shows "My time ___ min" in the headers
+        if skin == "game" {                            // fully playful: themed words inside too
+            metrics.style.deco = 3
+            metrics.style.tipLabel = "Hero hint"
+            metrics.style.lessonLabel = "Mission brief"
+            metrics.style.scoreLabel = "Hero power"
+        }
         let label = metrics.style.partLabel
         let cover = CoverInfo(
             title: "Negative Numbers",

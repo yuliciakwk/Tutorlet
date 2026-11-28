@@ -13,11 +13,20 @@ nonisolated struct PageStyle: Equatable {
     var roomy = false                     // StudentNeeds: more space
     var reading = false                   // StudentNeeds: reading support (letter and word spacing)
 
+    // How decorated game and cozy pages are, from the brief's playfulness and the level:
+    // 1 = bands and plan cards only, 2 = plus sparkles, circles and the character,
+    // 3 = plus the theme's own words on the title page. Secondary students get at most 1.
+    var deco = 2
+    // Labels inside the pages, in the theme's words when deco is 2 or more.
+    var tipLabel = "Tip"
+    var lessonLabel = "Quick lesson"
+    var scoreLabel = "How did it go?"
+
     // Game and cozy pages open each part with a full-width band, like the v1 designs.
     var banded: Bool { skin == "game" || skin == "cozy" }
 
     // The <body> classes: the skin, plus "reading" for wider letter spacing.
-    var bodyClass: String { "skin-\(skin)" + (reading ? " reading" : "") }
+    var bodyClass: String { "skin-\(skin) deco-\(deco)" + (reading ? " reading" : "") }
 
     static let plain = PageStyle(palette: PageStyle.palette(for: "plain", from: nil, colorLevel: "calm"))
     static let skins = ["plain", "classic", "cozy", "game"]

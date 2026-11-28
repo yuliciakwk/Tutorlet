@@ -229,6 +229,22 @@ enum WorksheetGeneratorV2 {
                                                         skin: metrics.style.skin, level: student.level))
         // Roomier pages, reading support, and for a student who gets anxious with tests no clock
         // and no score out of N, whatever the plan says.
+        // How decorated the pages are: playfulness 3 → 1, 4 → 2, 5 → 3; Secondary at most 1.
+        let playful = brief?.playfulness ?? 4
+        var deco = playful >= 5 ? 3 : playful == 4 ? 2 : 1
+        if student.level == "Secondary" { deco = min(deco, 1) }
+        metrics.style.deco = deco
+        if deco < 2 { metrics.style.mascot = nil }
+        if deco >= 2, let words = plan.coverWords {
+            func label(_ text: String?) -> String? {
+                let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return trimmed.isEmpty || trimmed.count > 22 ? nil : trimmed
+            }
+            metrics.style.tipLabel = label(words.tipLabel) ?? metrics.style.tipLabel
+            metrics.style.lessonLabel = label(words.lessonLabel) ?? metrics.style.lessonLabel
+            metrics.style.scoreLabel = label(words.scoreLabel) ?? metrics.style.scoreLabel
+        }
+
         let studentNeeds = Self.needs(for: student)
         metrics.apply(studentNeeds)
         metrics.style.timed = (plan.timed ?? false) && !studentNeeds.anxious

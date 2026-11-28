@@ -160,7 +160,7 @@ nonisolated enum BlockRenderer {
         case .lesson(let lesson):
             // Line breaks are kept, so numbered steps ("1. …\n2. …") print one per line.
             let example = lesson.example.map { "<p class=\"ex\"><b>Example:</b> \(lines($0))</p>" } ?? ""
-            return "<div class=\"lesson\"><div class=\"label\">Quick lesson</div><p>\(lines(lesson.text))</p>\(example)</div>"
+            return "<div class=\"lesson\"><div class=\"label\">\(escape(metrics.style.lessonLabel))</div><p>\(lines(lesson.text))</p>\(example)</div>"
 
         case .sectionBar(let heading, let instructions, let tone):
             let instr = instructions.map { "<p class=\"instr\">\(escape($0))</p>" } ?? ""
@@ -196,7 +196,7 @@ nonisolated enum BlockRenderer {
             return "<div class=\"q\(fill)\"><span class=\"n\">\(number).</span><div class=\"qb\">\(body)</div></div>"
 
         case .tip(let tip):
-            return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
+            return "<div class=\"tip\"><b>\(escape(metrics.style.tipLabel)):</b> \(escape(tip.text))</div>"
 
         case .bingo(let board):
             let squares = board.squares.map { square in
@@ -237,7 +237,7 @@ nonisolated enum BlockRenderer {
             return "<div class=\"krow\">\(answers.map(keyCell).joined())</div>"
 
         case .scoreStrip(let questions):
-            return "<div class=\"score\"><span class=\"label\">How did it go?</span>"
+            return "<div class=\"score\"><span class=\"label\">\(escape(metrics.style.scoreLabel))</span>"
                 + "<span class=\"stars\">\(ratingIcons(metrics.style.icons))</span>"
                 + (metrics.style.showScore ? "<span>Score <span class=\"line\"></span> / \(questions)</span>" : "") + "</div>"
         }
@@ -469,10 +469,17 @@ nonisolated enum BlockRenderer {
         var words = cover.title.uppercased().split(separator: " ").map(String.init)
         let last = words.count > 1 ? words.removeLast() : ""
         let longest = ([words.joined(separator: " "), last].map(\.count).max() ?? 0)
-        let size = longest > 16 ? 34 : longest > 11 ? 42 : 50
+        var size = longest > 16 ? 34 : longest > 11 ? 42 : 50
+        if style.deco < 2 { size = min(size, 36) }          // toned down: a smaller title
         let title = "<div class=\"cv-title\" style=\"font-size:\(size)px\">\(escape(words.joined(separator: " ")))"
             + (last.isEmpty ? "" : "<span>\(escape(last))</span>") + "</div>"
-        let line2 = [cover.gradeLine, cover.tagline].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        // Playfulness decides the words: the motto and cheer from 2, the themed name box and plan
+        // heading only at 3. The "new today" pill always shows; it's information, not decoration.
+        let tagline = style.deco >= 2 ? cover.tagline : nil
+        let cheer = style.deco >= 2 ? cover.cheer : nil
+        let nameLabel = style.deco >= 3 ? cover.nameLabel : nil
+        let planHeading = style.deco >= 3 ? cover.planHeading : nil
+        let line2 = [cover.gradeLine, tagline].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         let sparks = [("left:40px;top:58px", 13), ("left:330px;top:34px", 11), ("right:44px;top:30px", 12), ("left:250px;bottom:30px", 10)]
             .map { "<span class=\"spark\" style=\"\($0.0);font-size:\($0.1)px\">✦</span>" }.joined()
         let hero = "<div class=\"cv-hero\">"
@@ -484,8 +491,7 @@ nonisolated enum BlockRenderer {
             + (cover.highlight.map { "<div class=\"new\">\(escape($0))</div>" } ?? "") + "</div>"
             + (style.mascot.map { "<div class=\"cv-char\">\($0)</div>" } ?? "") + "</div>"
 
-        let icon = style.icons == "hearts" ? "heart" : "star"
-        let stars = String(repeating: "<svg class=\"icon\"><use href=\"#\(icon)\"/></svg>", count: 3)
+        let stars = planIcons(style.icons)
         let stages = cover.parts.enumerated().map { index, part in
             let detail = [part.minutes.map { "\($0) min" }, part.summary].compactMap { $0 }.joined(separator: "  ·  ")
             return "<div class=\"stage \(slot(index + 1))\"><span class=\"num\">\(index + 1)</span>"
@@ -497,10 +503,10 @@ nonisolated enum BlockRenderer {
             "<div class=\"cv-build\"><span class=\"tab\">BUILDING ON LAST TIME</span><p>\(escape($0))</p></div>"
         } ?? ""
         let body = "<div class=\"cv-body\">"
-            + "<div class=\"namebox\">\(escape(cover.nameLabel ?? "Name")): <span></span></div>"
-            + "<h3>\(escape(cover.planHeading ?? "Today's plan"))\(minutes)</h3>"
+            + "<div class=\"namebox\">\(escape(nameLabel ?? "Name")): <span></span></div>"
+            + "<h3>\(escape(planHeading ?? "Today's plan"))\(minutes)</h3>"
             + "<div class=\"stages\">\(stages)</div>" + building
-            + (cover.cheer.map { "<p class=\"cv-cheer\">\(escape($0))</p>" } ?? "") + "</div>"
+            + (cheer.map { "<p class=\"cv-cheer\">\(escape($0))</p>" } ?? "") + "</div>"
         // Five or more parts: a shorter band and tighter cards, so it all fits on one page.
         return "<div class=\"poster\(cover.parts.count > 4 ? " compact" : "")\">" + hero + body + "</div>"
     }
@@ -521,6 +527,17 @@ nonisolated enum BlockRenderer {
             + "<div class=\"stars\">\(five)</div>"
             + "<div class=\"sign\"><span>Date:</span><i></i><span>Tutor:</span><i>\(escape(tutor))</i></div>"
             + "</div>"
+    }
+
+    // The plan cards' rating, in the brief's choice: 3 stars or hearts to colour, 3 faces
+    // (unhappy, okay, happy) to circle, or 1–3 to circle.
+    static func planIcons(_ icons: String) -> String {
+        switch icons {
+        case "hearts": return String(repeating: "<svg class=\"icon\"><use href=\"#heart\"/></svg>", count: 3)
+        case "faces": return [1, 3, 5].map { "<svg class=\"icon\"><use href=\"#face\($0)\"/></svg>" }.joined()
+        case "circles": return (1...3).map { "<span class=\"rate-num\">\($0)</span>" }.joined()
+        default: return String(repeating: "<svg class=\"icon\"><use href=\"#star\"/></svg>", count: 3)
+        }
     }
 
     // Five rating icons in the brief's choice: stars, hearts, faces (unhappy to happy) or 1–5.
