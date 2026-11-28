@@ -20,8 +20,9 @@ enum Stopwatch {
 }
 
 enum ClaudeClient {
-    static let mainModel = "claude-sonnet-5-5"     // writing lessons and pages
-    static let fastModel = "claude-haiku-5-5"      // small jobs, like the design brief
+    // nonisolated: plain text constants, safe to read from anywhere (they're default arguments below).
+    nonisolated static let mainModel = "claude-sonnet-5-5"     // writing lessons and pages
+    nonisolated static let fastModel = "claude-haiku-5-5"      // small jobs, like the design brief
 
     // What we send to Claude
     private struct Message: Encodable {
