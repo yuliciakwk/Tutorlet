@@ -40,6 +40,9 @@ enum EngineV2Debug {
         metrics.style = PageStyle.make(skin: skin, planPalette: nil, colorLevel: "bright",
                                        icons: ["plain": "stars", "classic": "circles", "cozy": "stars", "game": "faces"][skin] ?? "stars",
                                        partLabel: skin == "game" ? "Level" : "Part")
+        if skin == "cozy" || skin == "game" {
+            metrics.style.mascot = Mascots.svg(skin == "game" ? "hero" : "owl")
+        }
         let label = metrics.style.partLabel
         let cover = CoverInfo(
             title: "Negative Numbers",

@@ -7,6 +7,7 @@ nonisolated struct PageStyle: Equatable {
     var palette: [String: String] = [:]   // --accent, --band, --c1…--c4 as hex, colour level applied
     var icons = "stars"                   // score strip: stars, hearts, faces or circles
     var partLabel = "Part"                // the game header badge: "LEVEL 2"
+    var mascot: String?                   // the character's SVG (cozy and game only), or nil
 
     static let plain = PageStyle(palette: PageStyle.palette(for: "plain", from: nil, colorLevel: "calm"))
     static let skins = ["plain", "classic", "cozy", "game"]

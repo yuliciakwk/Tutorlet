@@ -198,6 +198,8 @@ enum WorksheetGeneratorV2 {
                                        colorLevel: brief?.colorLevel ?? "balanced",
                                        icons: brief?.iconStyle ?? "stars",
                                        partLabel: plan.partLabel ?? "Part")
+        metrics.style.mascot = Mascots.svg(Mascots.name(plan: plan, brief: brief, interests: student.interests,
+                                                        skin: metrics.style.skin))
         return metrics
     }
 

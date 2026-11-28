@@ -285,3 +285,20 @@ h1, h2, p, b { font-size: inherit; }
 .skin-cozy .cv-top h1 { color: var(--accent); }
 .skin-game .cv-top { padding: 24px 20px 20px; background: var(--band); color: #FFFFFF; border-bottom: 0; border-radius: var(--radius); }
 .skin-game .cv-top .cv-kicker, .skin-game .cv-top .cv-sub { color: rgba(255, 255, 255, .85); }
+
+/* ---------- The character (cozy and game, from the brief's theme or interests) ---------- */
+
+.mascot { flex: none; }
+.mascot svg { display: block; width: 100%; height: 100%; }
+.hdr .mascot { width: 54px; height: 54px; margin: -4px 0 -6px auto; }
+.hdr .htext { flex: 1; min-width: 0; }
+.skin-cozy .hdr:not(.cont) { display: flex; align-items: center; gap: 14px; }
+.cv-top { display: flex; align-items: center; gap: 16px; }
+.cv-text { flex: 1; min-width: 0; }
+.cv-top .mascot { width: 104px; height: 112px; }
+.skin-game .cv-top .mascot, .skin-game .hdr .mascot {
+  background: #FFFFFF; border-radius: 50%; padding: 6px;     /* a white circle so it reads on the band */
+}
+.skin-game .cv-top .mascot { width: 112px; height: 112px; padding: 10px; }
+.cert-mascot { width: 110px; height: 120px; }
+.cert-mascot svg { display: block; width: 100%; height: 100%; }

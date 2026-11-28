@@ -125,8 +125,9 @@ nonisolated enum BlockRenderer {
         case .header(let title, let minutes, let number):
             // The badge ("LEVEL 2") only shows in the game skin.
             let badge = "<div class=\"badge\"><small>\(escape(metrics.style.partLabel.uppercased()))</small><b>\(number)</b></div>"
+            let mascot = metrics.style.mascot.map { "<div class=\"mascot\">\($0)</div>" } ?? ""
             return "<div class=\"hdr\">\(badge)<div class=\"htext\"><h1>\(escape(title))</h1>"
-                + "<div class=\"meta\">\(minutes) minutes</div></div></div>"
+                + "<div class=\"meta\">\(minutes) minutes</div></div>\(mascot)</div>"
 
         case .continued(let title):
             return "<div class=\"hdr cont\"><div class=\"meta\">\(escape(title)) · continued</div></div>"
@@ -185,7 +186,7 @@ nonisolated enum BlockRenderer {
             return """
             <div class="cert"><div class="cert-in">\
             <div class="ct-label">Certificate of achievement</div>\
-            <svg class="cert-star"><use href="#star"/></svg>\
+            \(metrics.style.mascot.map { "<div class=\"cert-mascot\">\($0)</div>" } ?? "<svg class=\"cert-star\"><use href=\"#star\"/></svg>")\
             <h1>\(escape(title))</h1>\
             <p class="ct-to">Awarded to</p><div class="ct-line"></div>\
             <p class="ct-for">for finishing <b>\(escape(packTitle))</b></p>\
@@ -195,7 +196,7 @@ nonisolated enum BlockRenderer {
             """
 
         case .cover(let cover):
-            return coverHTML(cover)
+            return coverHTML(cover, mascot: metrics.style.mascot)
 
         case .keyHeader(let packTitle):
             return "<div class=\"hdr key\"><div class=\"htext\"><h1>Answer key</h1>"
@@ -386,7 +387,7 @@ nonisolated enum BlockRenderer {
 
     // The title page: the pack's title, Name and Date, today's plan of parts, and (when the plan
     // has it) "Building on last time" at the bottom. One page, the full content height.
-    static func coverHTML(_ cover: CoverInfo) -> String {
+    static func coverHTML(_ cover: CoverInfo, mascot: String? = nil) -> String {
         let count = cover.parts.count
         let kicker = "\(count) part\(count == 1 ? "" : "s")" + (cover.totalMinutes > 0 ? " · \(cover.totalMinutes) minutes" : "")
         let subtitle = cover.subtitle.map { "<p class=\"cv-sub\">\(escape($0))</p>" } ?? ""
@@ -400,7 +401,8 @@ nonisolated enum BlockRenderer {
             "<div class=\"cv-build\"><div class=\"blabel\">Building on last time</div><p>\(escape($0))</p></div>"
         } ?? ""
         return "<div class=\"cover\">"
-            + "<div class=\"cv-top\"><div class=\"cv-kicker\">\(kicker)</div><h1>\(escape(cover.title))</h1>\(subtitle)</div>"
+            + "<div class=\"cv-top\"><div class=\"cv-text\"><div class=\"cv-kicker\">\(kicker)</div><h1>\(escape(cover.title))</h1>\(subtitle)</div>"
+            + (mascot.map { "<div class=\"mascot\">\($0)</div>" } ?? "") + "</div>"
             + "<div class=\"namedate\"><b>Name</b><span class=\"line wide\"></span><b>Date</b><span class=\"line\"></span></div>"
             + "<div class=\"cv-plan\"><div class=\"blabel\">Today's plan</div>\(rows)</div>"
             + building

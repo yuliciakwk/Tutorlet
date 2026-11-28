@@ -13,6 +13,7 @@ struct PackPlan: Codable {
     var palette: [String: String]?
     var buildingOn: String?
     var parts: [GeneratedPart]
+    var mascot: String?            // engine v2: the character's name from mascots.json, or "none"
 }
 
 struct GeneratedPart: Codable {
