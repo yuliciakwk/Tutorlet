@@ -156,7 +156,9 @@ Changed (small):
   nearest 100), `fractionOf` (1/4 of 12). Optional `check` on word problems (e.g. `"4000 × 100"`): the app
   computes it and flags a mismatch with Claude's answer. Prompt updated to use them.
   Check: sample items for each type give the right answers; a word problem with a wrong answer is flagged.
-- [ ] **M7 Skins:** classic, cozy, game; colour levels; age sizing.
+- [x] **M7 Skins:** classic, cozy, game; colour levels; age sizing. `PageStyle` holds the skin, the plan's colours at
+  the brief's colour level, and the rating icons; it travels inside `BlockMetrics`, so headers and other
+  blocks are measured in the chosen skin. `BlockMetrics.forLevel` sets Primary / Intermediate / Secondary sizes.
 - [ ] **M8 Make v2 the default**, then remove v1.
 
 ## Later (not part of this plan)
