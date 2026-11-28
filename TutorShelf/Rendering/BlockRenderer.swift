@@ -47,10 +47,14 @@ nonisolated enum BlockRenderer {
     // looks exactly like the plan. If an estimate was too small, the box grows and pushes
     // the footer down, and the safety net catches it.
     static func pageHTML(_ page: LaidOutPage, number: Int, of total: Int, metrics: BlockMetrics) -> String {
-        let blocks = page.blocks.map { block in
+        let blocks = page.blocks.enumerated().map { index, block in
             var kind = "blk"
             if case .scoreStrip = block.kind { kind += " blk-score" }      // sits at the bottom of the page
-            return "<div class=\"\(kind)\" style=\"min-height:\(px(block.height))\">"
+            var style = "min-height:\(px(block.height))"
+            if page.extraSpace > 0 && page.spreadsAbove(index) {
+                style += ";margin-top:\(px((page.extraSpace * 10).rounded() / 10))"
+            }
+            return "<div class=\"\(kind)\" style=\"\(style)\">"
                 + html(for: block.kind, stretch: block.stretch, metrics: metrics) + "</div>"
         }.joined()
         return """

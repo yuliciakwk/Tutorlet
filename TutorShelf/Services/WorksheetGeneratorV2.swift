@@ -62,6 +62,9 @@ enum WorksheetGeneratorV2 {
             print("v2 part \(index + 1) \"\(part.title)\": \(minutes) min, asked for \(pages(forMinutes: minutes)) "
                   + "page\(pages(forMinutes: minutes) == 1 ? "" : "s"), got \(items) items → \(pagesUsed) pages")
         }
+        if layout.trimmedItems > 0 {
+            print("v2: \(layout.trimmedItems) questions dropped so parts fit their pages")
+        }
         if layout.skippedItems > 0 {
             print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
         }
@@ -74,7 +77,8 @@ enum WorksheetGeneratorV2 {
         print("⏱ v2 layout and PDF: \(Stopwatch.seconds(since: layoutStarted))")
         print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
         #endif
-        return (GeneratedPackV2(plan: plan, parts: parts), pdf)
+        // Save the content as laid out (after any trimming), so the answer key will match the pages.
+        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf)
     }
 
     // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.

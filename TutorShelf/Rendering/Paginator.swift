@@ -43,10 +43,10 @@ nonisolated struct BlockMetrics: Equatable {
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
     var maxExtraLines = 3             // writing gets up to this many extra lines
-    var maxExtraGap = 28.0            // then blocks spread apart by up to this much
+    var maxExtraGap = 40.0            // then questions spread apart by up to this much
     var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
     var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
-    var sparsePage = 0.6              // a last page less full than this gets squeezed or balanced
+    var sparsePage = 0.6              // a last page less full than this gets squeezed or trimmed
     var bottomAir = 8.0               // never fill right up to the footer
 
     // Average letter width as a share of the font size. A bit generous on purpose:
@@ -239,10 +239,30 @@ nonisolated struct PageBlock: Equatable {
 
 nonisolated struct LaidOutPage: Equatable {
     var partTitle: String
-    var gap: Double                // space between blocks; grows to fill the page
+    var gap: Double                // space between blocks
     var blocks: [PageBlock] = []
     var usedHeight = 0.0
     var scale = 1.0                // below 1 when a squeezed page is drawn slightly smaller
+    var extraSpace = 0.0           // added above each block where spreadsAbove is true
+
+    // Where extra space may go when a page is spread out: above questions and section headings
+    // in the middle of the page. Not between the title, name/date and lesson at the top, not
+    // between a heading and its first question, and not above the score strip (it sits at the bottom).
+    func spreadsAbove(_ index: Int) -> Bool {
+        guard index > 0 else { return false }
+        func isTop(_ kind: PageBlock.Kind) -> Bool {
+            switch kind {
+            case .header, .continued, .nameDate, .lesson: return true
+            default: return false
+            }
+        }
+        let block = blocks[index].kind
+        let above = blocks[index - 1].kind
+        if isTop(block) || isTop(above) { return false }
+        if case .scoreStrip = block { return false }
+        if case .sectionBar = above { return false }
+        return true
+    }
 
     // Anything other than a "continued" header
     var hasContent: Bool {
@@ -261,7 +281,9 @@ nonisolated struct LaidOutPage: Equatable {
 
 nonisolated struct PackLayout: Equatable {
     var pages: [LaidOutPage]
+    var parts: [PartContent]       // the content as laid out, after any trimming: save this one
     var skippedItems: Int          // number lines, ten-frames and bar models, until M5
+    var trimmedItems: Int          // questions dropped so a part fits its pages
 }
 
 // MARK: - Paginator
@@ -270,36 +292,64 @@ nonisolated enum Paginator {
 
     static func layout(parts: [PartContent], metrics: BlockMetrics = .standard) -> PackLayout {
         var pages: [LaidOutPage] = []
+        var finalParts: [PartContent] = []
         var skipped = 0
+        var trimmed = 0
 
         for part in parts {
-            let body = bodyBlocks(for: part, metrics: metrics)
-            skipped += body.skipped
+            var content = part
+            var built = blocks(for: content, metrics: metrics)
 
-            var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes), metrics: metrics),
-                          PageBlock(.nameDate, metrics: metrics)]
-            if let lesson = part.lesson {
-                blocks.append(PageBlock(.lesson(lesson), metrics: metrics))
-            }
-            blocks += body.blocks
-            blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
+            // Each part starts a new page, and pages are filled from the top.
+            var partPages = paginate(built.blocks, partTitle: part.title, metrics: metrics)
 
-            // Each part starts a new page. A nearly empty last page (a few leftover questions, or
-            // just the score strip) is squeezed back onto the pages before it, or else balanced.
-            var partPages = paginate(blocks, partTitle: part.title, metrics: metrics)
+            // A mostly empty last page (a few leftover questions, or just the score strip):
+            // first try squeezing the part onto one page fewer.
             if isSparse(partPages, metrics: metrics) {
-                if let squeezed = squeeze(blocks, partTitle: part.title, fewerThan: partPages.count, metrics: metrics) {
+                let target = partPages.count
+                if let squeezed = squeeze(built.blocks, partTitle: part.title, fewerThan: target, metrics: metrics) {
                     partPages = squeezed
                 } else {
-                    balanceLastPages(&partPages, metrics: metrics)
+                    // Still too long: drop a few questions (at most 1 in 5) from the longest
+                    // section until it fits. Claude wrote more than the pages it was asked for.
+                    var shorter = content
+                    let limit = max(1, content.drawnItemCount / 5)
+                    for dropped in 1...limit {
+                        guard let next = shorter.droppingOneItem() else { break }
+                        shorter = next
+                        let attempt = blocks(for: shorter, metrics: metrics)
+                        if let squeezed = squeeze(attempt.blocks, partTitle: part.title, fewerThan: target, metrics: metrics) {
+                            partPages = squeezed
+                            content = shorter
+                            built = attempt
+                            trimmed += dropped
+                            break
+                        }
+                    }
                 }
             }
+
             for index in partPages.indices where partPages[index].scale == 1 {
                 fill(&partPages[index], metrics: metrics)
             }
             pages += partPages
+            finalParts.append(content)
+            skipped += built.skipped
         }
-        return PackLayout(pages: pages, skippedItems: skipped)
+        return PackLayout(pages: pages, parts: finalParts, skippedItems: skipped, trimmedItems: trimmed)
+    }
+
+    // Every block of a part, in order: title, name and date, quick lesson, questions, score strip.
+    static func blocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], skipped: Int) {
+        let body = bodyBlocks(for: part, metrics: metrics)
+        var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes), metrics: metrics),
+                      PageBlock(.nameDate, metrics: metrics)]
+        if let lesson = part.lesson {
+            blocks.append(PageBlock(.lesson(lesson), metrics: metrics))
+        }
+        blocks += body.blocks
+        blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
+        return (blocks, body.skipped)
     }
 
     static func isSparse(_ pages: [LaidOutPage], metrics: BlockMetrics) -> Bool {
@@ -328,51 +378,8 @@ nonisolated enum Paginator {
         return nil
     }
 
-    // Moves blocks from the end of the second-last page onto the last page until the two are
-    // about equally full, so a part never ends on a page with one lonely question.
-    static func balanceLastPages(_ pages: inout [LaidOutPage], metrics: BlockMetrics) {
-        guard pages.count > 1 else { return }
-        let lastIndex = pages.count - 1
-        var previous = pages[lastIndex - 1].blocks
-        let lastBlocks = pages[lastIndex].blocks           // starts with the "continued" header
-        var moving: [PageBlock] = []
-
-        func height(_ blocks: [PageBlock]) -> Double {
-            blocks.reduce(0) { $0 + $1.height } + Double(max(blocks.count - 1, 0)) * metrics.gap
-        }
-        func movable(_ block: PageBlock) -> Bool {
-            switch block.kind {
-            case .header, .continued, .nameDate, .lesson: return false   // these stay at the top
-            default: return true
-            }
-        }
-
-        while let candidate = previous.last, movable(candidate) {
-            // A section heading right above the block moves with it.
-            var group = [candidate]
-            if previous.count >= 2, case .sectionBar = previous[previous.count - 2].kind {
-                group.insert(previous[previous.count - 2], at: 0)
-            }
-            let staying = Array(previous.dropLast(group.count))
-            let newLast = [lastBlocks[0]] + group + moving + Array(lastBlocks.dropFirst())
-            guard staying.contains(where: movable),
-                  height(newLast) <= metrics.contentHeight,
-                  height(staying) >= height(newLast) else { break }
-            previous = staying
-            moving = group + moving
-        }
-        guard !moving.isEmpty else { return }
-
-        var before = LaidOutPage(partTitle: pages[lastIndex].partTitle, gap: metrics.gap)
-        previous.forEach { before.add($0) }
-        var after = LaidOutPage(partTitle: pages[lastIndex].partTitle, gap: metrics.gap)
-        ([lastBlocks[0]] + moving + Array(lastBlocks.dropFirst())).forEach { after.add($0) }
-        pages[lastIndex - 1] = before
-        pages[lastIndex] = after
-    }
-
     // Uses up a page's empty space: first taller work boxes and extra writing lines,
-    // shared out evenly, then a little more space between blocks.
+    // shared out evenly, then more space between the questions in the middle of the page.
     // The score strip sits at the bottom of the page whatever is left (see blocks.css).
     static func fill(_ page: inout LaidOutPage, metrics: BlockMetrics) {
         for _ in 0..<3 {     // a few rounds, since a block that hits its limit leaves space for the rest
@@ -386,11 +393,11 @@ nonisolated enum Paginator {
         }
 
         let spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
-        let gaps = Double(page.blocks.count - 1)
-        if gaps > 0, spare > 0 {
-            let extra = min(spare / gaps, metrics.maxExtraGap)
-            page.gap += extra
-            page.usedHeight += extra * gaps
+        let spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
+        if spots > 0, spare > 0 {
+            let extra = min(spare / spots, metrics.maxExtraGap)
+            page.extraSpace = extra
+            page.usedHeight += extra * spots
         }
     }
 
@@ -484,5 +491,35 @@ nonisolated enum Paginator {
             blocks += sectionBlocks
         }
         return (blocks, number, skipped)
+    }
+}
+
+// MARK: - Trimming
+
+nonisolated extension PartContent {
+    // Items that get drawn (visual items wait for M5, tips aren't questions).
+    var drawnItemCount: Int {
+        sections.reduce(0) { $0 + $1.items.filter(\.isDroppable).count }
+    }
+
+    // The same part with one question fewer: the last one in the section with the most
+    // questions, so every section keeps at least one. nil if there's nothing left to drop.
+    func droppingOneItem() -> PartContent? {
+        let counts = sections.map { $0.items.filter(\.isDroppable).count }
+        guard let most = counts.max(), most >= 2,
+              let sectionIndex = counts.lastIndex(of: most),
+              let itemIndex = sections[sectionIndex].items.lastIndex(where: \.isDroppable) else { return nil }
+        var copy = self
+        copy.sections[sectionIndex].items.remove(at: itemIndex)
+        return copy
+    }
+}
+
+nonisolated extension ContentItem {
+    var isDroppable: Bool {
+        switch self {
+        case .arithmetic, .short, .choice, .fill, .word, .written: return true
+        case .numberLine, .tenFrame, .barModel, .tip: return false
+        }
     }
 }
