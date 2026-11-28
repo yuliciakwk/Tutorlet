@@ -2,7 +2,7 @@ import Foundation
 
 // How one student's worksheets should look and feel. The AI infers it once from the
 // profile and lesson feedback; it's saved on the student and the tutor can edit it.
-struct DesignBrief: Codable, Equatable {
+nonisolated struct DesignBrief: Codable, Equatable {
     var playfulness: Int        // 1 = plain and serious … 5 = full game
     var skin: String            // "plain", "classic", "cozy" or "game"
     var theme: String?          // e.g. "ninjas"; nil means no theme
