@@ -16,7 +16,9 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
   "bingo": false
 }
 
-"lesson" is optional. Include it when this part teaches something new; leave it out for warm-ups, practice and review parts. "bingo" is always false for now.
+"lesson" is optional. Include it when this part teaches something new; leave it out for warm-ups, practice and review parts.
+
+"bingo": true asks the app to add a bingo board built from this part's answers: the student crosses out each answer as they find it. Use it only for a quick-answer practice part with at least 8 different short answers (numbers or single words), when the design brief is playful or its reward is bingo, and in at most one part of the pack. Otherwise false.
 
 ### Items (the "type" field decides which)
 
@@ -34,6 +36,16 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
 { "type": "tip", "text": "Two negatives make a positive." }
   A short hint. At most one per section.
 
+Pictures (the app draws them; NO answer: the app works it out):
+{ "type": "numberLine", "from": -10, "to": 10, "prompt": "Mark -4 and 3 on the number line.", "marks": [-4, 3] }
+{ "type": "numberLine", "from": -10, "to": 10, "prompt": "Start at -4 and jump 7 to the right. Where do you land?", "start": -4, "jump": 7 }
+  Whole numbers; "from" is less than "to", at most 40 apart. Every mark, the start and the landing spot must be on the line. Use "marks" or "start" and "jump" (a negative jump goes left).
+{ "type": "tenFrame", "count": 7, "prompt": "How many dots? How many more make 10?" }
+  count 0–20 (more than 10 shows two frames). The answer is the count, so ask about the count.
+{ "type": "barModel", "parts": [12, 8], "unknown": "total", "prompt": "Mia has 12 red and 8 blue beads. How many beads?" }
+  2–5 parts, each with its REAL value (whole numbers). "unknown" is "total" or the position of the hidden part, counting from 0; the app shows "?" there.
+Use pictures where they help understanding, mostly for Primary and visual learners: at most 2 per section.
+
 Use only these types.
 
 ### Rules
@@ -43,7 +55,7 @@ Use only these types.
 3. **Division** in arithmetic must divide exactly, unless this part is about remainders; then use positive numbers only (the app writes "3 R 2").
 4. **Be correct.** Every short, choice, fill and word item carries its answer, and the tutor relies on it. Work each one out before writing it. Every question has one clear answer. Word problems give clean answers.
 5. **Short answers.** An answer is a number, word or short phrase, never a sentence. Write numbers with commas: 4,700.
-6. **Fill the pages you're given.** The request says how many printed pages this part should fill ("Pages"). Write about 6–10 items per page, in about 2 sections per page (count each arithmetic item as half, and each word problem or written item as two). Don't write more than that: fewer, better questions beat many.
+6. **Fill the pages you're given.** The request says how many printed pages this part should fill ("Pages"). Write about 6–10 items per page, in about 2 sections per page (count each arithmetic item as half, and each word problem, written item or picture as two). Don't write more than that: fewer, better questions beat many.
 7. **Climb.** Start with a quick win and get steadily harder. Follow the plan's summary for this part and stay on the lesson focus; nothing unrelated.
 8. **Fit the student.** Follow the grade, level and challenge level. Use their interests and the plan's theme in word problems and prompts. Primary: short sentences, few words per question. Secondary: real test-style questions.
 9. **Follow the design brief's tone**, and its wellbeing notes: for a student who gets anxious with tests, no timers and no "beat the clock" wording.

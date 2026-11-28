@@ -83,7 +83,7 @@ nonisolated enum BlockRenderer {
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
-        case .continued, .nameDate, .sums, .scoreStrip, .keyRow:
+        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .bingo, .certificate:
             return nil                // key rows are measured cell by cell (keyCellKey)
         }
     }
@@ -164,6 +164,27 @@ nonisolated enum BlockRenderer {
         case .tip(let tip):
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
 
+        case .bingo(let squares):
+            let cells = squares.map { square in
+                square == "FREE"
+                    ? "<div class=\"bcell free\"><svg class=\"icon\"><use href=\"#star\"/></svg>FREE</div>"
+                    : "<div class=\"bcell\">\(escape(square))</div>"
+            }.joined()
+            return "<div class=\"bingo\">\(cells)</div>"
+
+        case .certificate(let title, let packTitle, let tutor):
+            return """
+            <div class="cert"><div class="cert-in">\
+            <div class="ct-label">Certificate of achievement</div>\
+            <svg class="cert-star"><use href="#star"/></svg>\
+            <h1>\(escape(title))</h1>\
+            <p class="ct-to">Awarded to</p><div class="ct-line"></div>\
+            <p class="ct-for">for finishing <b>\(escape(packTitle))</b></p>\
+            <div class="ct-sign"><div><span class="sig">\(escape(tutor))</span><small>Tutor</small></div>\
+            <div><span class="sig"></span><small>Date</small></div></div>\
+            </div></div>
+            """
+
         case .keyHeader(let packTitle):
             return "<div class=\"hdr\"><h1>Answer key</h1><div class=\"meta\">For the tutor · \(escape(packTitle))</div></div>"
 
@@ -196,9 +217,90 @@ nonisolated enum BlockRenderer {
             let lines = x.lines + Int((stretch / metrics.writingLine).rounded())
             return "<p>\(escape(x.prompt))</p><div class=\"lines\">"
                 + String(repeating: "<div></div>", count: max(lines, 1)) + "</div>"
-        case .arithmetic, .numberLine, .tenFrame, .barModel, .tip:
+        case .numberLine(let x):
+            let answer = x.start != nil ? "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div>" : ""
+            return "<p>\(escape(x.prompt))</p>" + numberLineSVG(x, metrics: metrics) + answer
+        case .tenFrame(let x):
+            return "<p>\(escape(x.prompt))</p><div class=\"visrow\">" + tenFrameSVG(x, metrics: metrics)
+                + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div></div>"
+        case .barModel(let x):
+            return "<p>\(escape(x.prompt))</p><div class=\"visrow\">" + barModelSVG(x, metrics: metrics)
+                + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div></div>"
+        case .arithmetic, .tip:
             return ""                 // these have their own blocks
         }
+    }
+
+    // MARK: - Pictures (drawn by the app as SVG, so they're always exact)
+
+    // Ticks from `from` to `to`, numbered (every other number on long lines), arrows at both ends.
+    // Marks and jumps are left for the student; the answer key has the answer.
+    static func numberLineSVG(_ line: NumberLine, metrics: BlockMetrics) -> String {
+        let width = metrics.bodyWidth, height = metrics.numberLineHeight
+        let left = 14.0, right = width - 14, y = 14.0
+        let span = Double(line.to - line.from)
+        let step = (right - left) / span
+        let labelEvery = span <= 20 ? 1 : 2
+        var parts = ["<line x1=\"\(left - 8)\" y1=\"\(y)\" x2=\"\(right + 8)\" y2=\"\(y)\" stroke=\"currentColor\" stroke-width=\"1.5\"/>",
+                     "<polygon points=\"\(left - 13),\(y) \(left - 5),\(y - 4) \(left - 5),\(y + 4)\" fill=\"currentColor\"/>",
+                     "<polygon points=\"\(right + 13),\(y) \(right + 5),\(y - 4) \(right + 5),\(y + 4)\" fill=\"currentColor\"/>"]
+        for value in line.from...line.to {
+            let x = left + Double(value - line.from) * step
+            let tall = value == 0 ? 8.0 : 6.0
+            parts.append("<line x1=\"\(x)\" y1=\"\(y - tall)\" x2=\"\(x)\" y2=\"\(y + tall)\" stroke=\"currentColor\" stroke-width=\"\(value == 0 ? 1.5 : 1)\"/>")
+            if (value - line.from) % labelEvery == 0 || value == 0 || value == line.to {
+                parts.append("<text x=\"\(x)\" y=\"\(y + 25)\" text-anchor=\"middle\" font-size=\"10\"\(value == 0 ? " font-weight=\"700\"" : "")>\(MathEngine.format(value))</text>")
+            }
+        }
+        return svg(width: width, height: height, parts.joined())
+    }
+
+    // One 2 × 5 frame (two side by side for more than 10), dots filled row by row.
+    static func tenFrameSVG(_ frame: TenFrame, metrics: BlockMetrics) -> String {
+        let cell = 26.0, frameWidth = cell * 5, between = 16.0
+        let width = Double(frame.frames) * frameWidth + Double(frame.frames - 1) * between + 2
+        var parts: [String] = []
+        for index in 0..<frame.frames {
+            let x0 = 1 + Double(index) * (frameWidth + between)
+            parts.append("<rect x=\"\(x0)\" y=\"1\" width=\"\(frameWidth)\" height=\"\(cell * 2)\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/>")
+            for column in 1..<5 {
+                let x = x0 + Double(column) * cell
+                parts.append("<line x1=\"\(x)\" y1=\"1\" x2=\"\(x)\" y2=\"\(1 + cell * 2)\" stroke=\"currentColor\"/>")
+            }
+            parts.append("<line x1=\"\(x0)\" y1=\"\(1 + cell)\" x2=\"\(x0 + frameWidth)\" y2=\"\(1 + cell)\" stroke=\"currentColor\"/>")
+            let dots = min(max(frame.count - index * 10, 0), 10)
+            for dot in 0..<dots {
+                let cx = x0 + (Double(dot % 5) + 0.5) * cell
+                let cy = 1 + (Double(dot / 5) + 0.5) * cell
+                parts.append("<circle cx=\"\(cx)\" cy=\"\(cy)\" r=\"8\" fill=\"currentColor\"/>")
+            }
+        }
+        return svg(width: width, height: metrics.tenFrameHeight, parts.joined())
+    }
+
+    // The whole on top, the parts underneath, sized to their real values; the unknown shows "?".
+    static func barModelSVG(_ bar: BarModel, metrics: BlockMetrics) -> String {
+        let width = 300.0, row = 26.0, gap = 8.0
+        let total = MathEngine.total(of: bar) ?? 0
+        var parts: [String] = []
+        func box(_ x: Double, _ y: Double, _ w: Double, _ label: String) {
+            parts.append("<rect x=\"\(x)\" y=\"\(y)\" width=\"\(w)\" height=\"\(row)\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/>")
+            parts.append("<text x=\"\(x + w / 2)\" y=\"\(y + row / 2 + 4)\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"600\">\(escape(label))</text>")
+        }
+        let isTotalUnknown = bar.unknown == .total
+        box(1, 1, width - 2, isTotalUnknown ? "?" : MathEngine.format(total))
+        var x = 1.0
+        for (index, value) in bar.parts.enumerated() {
+            let share = total > 0 ? Double(value) / Double(total) : 1 / Double(bar.parts.count)
+            let w = (width - 2) * share
+            box(x, 1 + row + gap, w, bar.unknown == .part(index) ? "?" : MathEngine.format(value))
+            x += w
+        }
+        return svg(width: width, height: metrics.barModelHeight, parts.joined())
+    }
+
+    private static func svg(width: Double, height: Double, _ content: String) -> String {
+        "<svg class=\"vis\" width=\"\(width)\" height=\"\(height)\" viewBox=\"0 0 \(width) \(height)\" xmlns=\"http://www.w3.org/2000/svg\">\(content)</svg>"
     }
 
     static func keyCell(_ answer: KeyAnswer) -> String {
@@ -231,6 +333,7 @@ nonisolated enum BlockRenderer {
             ("sum-row", m.sumRowHeight), ("vsum", m.verticalSumHeight),
             ("chip-h", m.chipHeight), ("chip-gap", m.chipGap), ("chip-row-gap", m.chipRowGap),
             ("fill-line", m.fillLine), ("write-line", m.writingLine), ("score-h", m.scoreStripHeight),
+            ("bingo-cell", m.bingoCell),
         ]
         return values
             .map { "--\($0.0):\(px($0.1))" }

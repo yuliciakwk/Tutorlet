@@ -138,3 +138,38 @@ h1, h2, p, b { font-size: inherit; }
 .krow { display: grid; grid-template-columns: repeat(var(--key-cols), 1fr); column-gap: 16px; }
 .ka { display: flex; }
 .kv { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- Pictures: number line, ten-frame, bar model ---------- */
+
+.vis { display: block; margin-top: 6px; color: var(--ink); font-family: var(--font); }
+.vis text { fill: currentColor; }
+.visrow { display: flex; align-items: center; gap: 28px; margin-top: 6px; }
+.visrow .vis { margin-top: 0; }
+.visrow .ans { margin-top: 0; }
+
+/* ---------- Bingo ---------- */
+
+.bingo { display: grid; grid-template-columns: repeat(3, 100px); grid-auto-rows: var(--bingo-cell); justify-content: center; }
+.bcell {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  border: 1px solid var(--ink); font-size: 15px; font-weight: 600;
+}
+.bcell.free { font-size: 10px; letter-spacing: .08em; }
+.bcell.free .icon { width: 14px; height: 14px; }
+
+/* ---------- Certificate (a page of its own) ---------- */
+
+.cert { height: var(--content-h); border: 3px double var(--ink); padding: 10px; }
+.cert-in {
+  height: 100%; border: 1px solid var(--ink); padding: 40px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
+}
+.ct-label { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+.cert-star { width: 72px; height: 72px; color: var(--ink); }
+.cert h1 { font-size: 34px; line-height: 42px; font-weight: 800; }
+.ct-to, .ct-for { font-size: 13px; color: var(--muted); }
+.ct-line { width: 300px; height: 30px; border-bottom: 1px solid var(--ink); }
+.ct-sign { display: flex; gap: 60px; margin-top: 30px; }
+.ct-sign > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ct-sign .sig { min-width: 160px; height: 22px; border-bottom: 1px solid var(--ink); font-size: 13px; }
+.ct-sign small { font-size: 10px; color: var(--muted); }

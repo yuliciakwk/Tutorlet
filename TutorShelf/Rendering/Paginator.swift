@@ -40,6 +40,10 @@ nonisolated struct BlockMetrics: Equatable {
     var workSmall = 60.0, workMedium = 110.0, workLarge = 170.0
     var scoreStripHeight = 36.0
     var keyColumns = 3                // answers per row in the answer key
+    var numberLineHeight = 44.0       // the drawn number line
+    var tenFrameHeight = 54.0         // a 2 × 5 frame of 26pt squares
+    var barModelHeight = 62.0         // two rows of bars
+    var bingoCell = 44.0              // bingo board: 3 × 3 squares this tall
 
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
@@ -122,6 +126,10 @@ nonisolated struct BlockMetrics: Equatable {
             return 16 + text("Tip: " + tip.text, width: contentWidth - 3 - 20)
         case .scoreStrip:
             return scoreStripHeight
+        case .bingo:
+            return 3 * bingoCell
+        case .certificate:
+            return contentHeight
         case .keyHeader:
             return height(of: .header(title: "Answer key", minutes: 0))
         case .keyRow(let answers):
@@ -152,8 +160,15 @@ nonisolated struct BlockMetrics: Equatable {
             return text(x.prompt, width: bodyWidth) + Double(x.lines) * writingLine
         case .arithmetic:
             return sumRowHeight
-        case .numberLine, .tenFrame, .barModel, .tip:
-            return 0                  // drawn as their own blocks (tips now, visuals in M5)
+        case .numberLine(let x):
+            // The line, then an answer box when the question asks where a jump lands.
+            return text(x.prompt, width: bodyWidth) + 6 + numberLineHeight + (x.start != nil ? 6 + answerBoxHeight : 0)
+        case .tenFrame(let x):
+            return text(x.prompt, width: bodyWidth) + 6 + max(tenFrameHeight, answerBoxHeight)
+        case .barModel(let x):
+            return text(x.prompt, width: bodyWidth) + 6 + max(barModelHeight, answerBoxHeight)
+        case .tip:
+            return 0                  // tips are their own block
         }
     }
 
@@ -226,6 +241,8 @@ nonisolated struct PageBlock: Equatable {
         case question(number: Int, item: ContentItem)
         case tip(TipBox)
         case scoreStrip(questions: Int)
+        case bingo([String])                           // 3 × 3 board, FREE in the middle
+        case certificate(title: String, packTitle: String, tutor: String)   // a page of its own
         case keyHeader(packTitle: String)              // first answer-key page
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
     }
@@ -310,7 +327,6 @@ nonisolated struct LaidOutPage: Equatable {
 nonisolated struct PackLayout: Equatable {
     var pages: [LaidOutPage]
     var parts: [PartContent]       // the content as laid out, after any trimming: save this one
-    var skippedItems: Int          // number lines, ten-frames and bar models, until M5
     var trimmedItems: Int          // questions dropped so a part fits its pages
     var keyPages: [LaidOutPage]    // the answer key, for the tutor copy only
 }
@@ -320,10 +336,10 @@ nonisolated struct PackLayout: Equatable {
 nonisolated enum Paginator {
 
     static func layout(parts: [PartContent], metrics: BlockMetrics = .standard,
-                       packTitle: String = "", partLabel: String = "Part") -> PackLayout {
+                       packTitle: String = "", partLabel: String = "Part",
+                       certificate: String? = nil, tutorName: String = "") -> PackLayout {
         var pages: [LaidOutPage] = []
         var finalParts: [PartContent] = []
-        var skipped = 0
         var trimmed = 0
 
         for part in parts {
@@ -364,10 +380,15 @@ nonisolated enum Paginator {
             }
             pages += partPages
             finalParts.append(content)
-            skipped += built.skipped
         }
         let key = answerKey(for: finalParts, packTitle: packTitle, partLabel: partLabel, metrics: metrics)
-        return PackLayout(pages: pages, parts: finalParts, skippedItems: skipped, trimmedItems: trimmed, keyPages: key)
+        // The certificate, when the plan has one, is the last page of both copies.
+        if let certificate, !certificate.isEmpty {
+            var page = LaidOutPage(partTitle: "Certificate", gap: metrics.gap)
+            page.add(PageBlock(.certificate(title: certificate, packTitle: packTitle, tutor: tutorName), metrics: metrics))
+            pages.append(page)
+        }
+        return PackLayout(pages: pages, parts: finalParts, trimmedItems: trimmed, keyPages: key)
     }
 
     // MARK: - Answer key
@@ -398,13 +419,21 @@ nonisolated enum Paginator {
         var answers: [KeyAnswer] = []
         for item in part.sections.flatMap(\.items) where item.isNumbered {
             number += 1
-            answers.append(KeyAnswer(number: number, answer: MathEngine.answer(for: item) ?? "Answers will vary"))
+            answers.append(KeyAnswer(number: number, answer: MathEngine.answer(for: item) ?? noAnswer(for: item)))
         }
         return answers
     }
 
-    // Every block of a part, in order: title, name and date, quick lesson, questions, score strip.
-    static func blocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], skipped: Int) {
+    // What the key says for a question with no single answer.
+    static let answersVary = "Answers will vary"
+    static func noAnswer(for item: ContentItem) -> String {
+        if case .numberLine = item { return "Check the marks" }
+        return answersVary
+    }
+
+    // Every block of a part, in order: title, name and date, quick lesson, questions,
+    // the bingo board (if the part asks for one), score strip.
+    static func blocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         let body = bodyBlocks(for: part, metrics: metrics)
         var blocks = [PageBlock(.header(title: part.title, minutes: part.minutes), metrics: metrics),
                       PageBlock(.nameDate, metrics: metrics)]
@@ -412,8 +441,14 @@ nonisolated enum Paginator {
             blocks.append(PageBlock(.lesson(lesson), metrics: metrics))
         }
         blocks += body.blocks
+        if part.bingo, let board = BingoBuilder.board(for: part) {
+            blocks.append(PageBlock(.sectionBar(heading: "Bingo!",
+                                                instructions: "Cross out each answer on the board as you find it. Three in a row wins."),
+                                    metrics: metrics))
+            blocks.append(PageBlock(.bingo(board), metrics: metrics))
+        }
         blocks.append(PageBlock(.scoreStrip(questions: body.questions), metrics: metrics))
-        return (blocks, body.skipped)
+        return (blocks, body.questions)
     }
 
     static func isSparse(_ pages: [LaidOutPage], metrics: BlockMetrics) -> Bool {
@@ -503,10 +538,9 @@ nonisolated enum Paginator {
     }
 
     // Section bars, rows of sums, questions and tips, numbered 1, 2, 3… through the part.
-    static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int, skipped: Int) {
+    static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         var blocks: [PageBlock] = []
         var number = 0
-        var skipped = 0
 
         for section in part.sections {
             var sectionBlocks: [PageBlock] = []
@@ -536,8 +570,6 @@ nonisolated enum Paginator {
                 case .tip(let tip):
                     flushSums()
                     sectionBlocks.append(PageBlock(.tip(tip), metrics: metrics))
-                case .numberLine, .tenFrame, .barModel:
-                    skipped += 1      // drawn from M5
                 default:
                     flushSums()
                     number += 1
@@ -554,14 +586,14 @@ nonisolated enum Paginator {
             }
             blocks += sectionBlocks
         }
-        return (blocks, number, skipped)
+        return (blocks, number)
     }
 }
 
 // MARK: - Trimming
 
 nonisolated extension PartContent {
-    // Items that get drawn (visual items wait for M5, tips aren't questions).
+    // Questions that could be dropped when trimming (everything except tips).
     var drawnItemCount: Int {
         sections.reduce(0) { $0 + $1.items.filter(\.isNumbered).count }
     }
@@ -580,12 +612,12 @@ nonisolated extension PartContent {
 }
 
 nonisolated extension ContentItem {
-    // Questions that are drawn and numbered (visual items join in M5; tips aren't questions).
+    // Questions that are numbered (everything except tips).
     // The same rule numbers the pages (bodyBlocks) and the answer key.
     var isNumbered: Bool {
         switch self {
-        case .arithmetic, .short, .choice, .fill, .word, .written: return true
-        case .numberLine, .tenFrame, .barModel, .tip: return false
+        case .arithmetic, .short, .choice, .fill, .word, .written, .numberLine, .tenFrame, .barModel: return true
+        case .tip: return false
         }
     }
 }

@@ -17,14 +17,15 @@ enum EngineV2Debug {
         var bossLevel = part
         bossLevel.title = "Boss Level"
         bossLevel.sections += part.sections
-        return try await pdf(parts: [part, bossLevel], title: "Engine v2 sample")
+        return try await pdf(parts: [part, bossLevel], title: "Engine v2 sample",
+                             certificate: "Negative Numbers Champion")
     }
 
     static func lastPackPDF(for student: Student) async throws -> URL {
         guard let pack = lastPack(for: student) else {
             throw ContentError.unusable("no v2 pack yet: make one with the beta switch on first")
         }
-        return try await pdf(parts: pack.parts, title: pack.plan.title)
+        return try await pdf(parts: pack.parts, title: pack.plan.title, certificate: pack.plan.certificate)
     }
 
     // The last pack made on this device, or else the newest v2 pack saved to one of this student's lessons.
@@ -43,9 +44,10 @@ enum EngineV2Debug {
 
     // Same steps as a real pack after Claude: measure, lay out, draw, PDF (tutor copy). Then prints how much
     // room each page has left; with measured heights that is what you'll see on the page.
-    private static func pdf(parts: [PartContent], title: String) async throws -> URL {
+    private static func pdf(parts: [PartContent], title: String, certificate: String? = nil) async throws -> URL {
         let start = ContinuousClock.now
-        let (layout, _, tutorPDF) = try await WorksheetGeneratorV2.render(parts: parts, title: title)
+        let (layout, _, tutorPDF) = try await WorksheetGeneratorV2.render(parts: parts, title: title,
+                                                                         certificate: certificate)
 
         let metrics = BlockMetrics.standard
         for (index, page) in (layout.pages + layout.keyPages).enumerated() {

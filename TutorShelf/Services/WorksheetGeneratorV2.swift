@@ -46,7 +46,8 @@ enum WorksheetGeneratorV2 {
         // item while decoding; the answers go into the answer key in M4.
         progress("Laying out the pages…")
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
-                                                       partLabel: plan.partLabel ?? "Part")
+                                                       partLabel: plan.partLabel ?? "Part",
+                                                       certificate: plan.certificate)
 
         #if DEBUG
         // Per part: what was asked for and what came back, to see where extra pages come from.
@@ -67,13 +68,15 @@ enum WorksheetGeneratorV2 {
     // so it can be re-run on saved content for free (see EngineV2Debug).
     // One render: the tutor copy is every page plus the answer key; the student copy is the
     // same PDF without the key pages, so page numbers match in both.
-    static func render(parts: [PartContent], title: String, partLabel: String = "Part") async throws
-        -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
+    static func render(parts: [PartContent], title: String, partLabel: String = "Part",
+                       certificate: String? = nil) async throws -> (layout: PackLayout, pdf: Data, tutorPDF: Data) {
         let started = ContinuousClock.now
         let css = try BlockRenderer.stylesheet()
         let metrics = try await BlockMeasurer().measure(parts, metrics: .standard, css: css,
                                                         packTitle: title, partLabel: partLabel)
-        let layout = Paginator.layout(parts: parts, metrics: metrics, packTitle: title, partLabel: partLabel)
+        let tutorName = UserDefaults.standard.string(forKey: "tutorName") ?? ""   // signs the certificate
+        let layout = Paginator.layout(parts: parts, metrics: metrics, packTitle: title, partLabel: partLabel,
+                                      certificate: certificate, tutorName: tutorName)
         let html = BlockRenderer.document(for: layout, title: title, css: css, metrics: metrics,
                                           includeAnswerKey: true)
         let totalPages = layout.pages.count + layout.keyPages.count
@@ -86,9 +89,6 @@ enum WorksheetGeneratorV2 {
                                   : "⚠️ v2: pages \(overflowing.map { $0 + 1 }) ran long and were shrunk")
         if layout.trimmedItems > 0 {
             print("v2: \(layout.trimmedItems) questions dropped so parts fit their pages")
-        }
-        if layout.skippedItems > 0 {
-            print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
         }
         #endif
         try await renderer.shrinkOverflowingPages(below: totalPages)   // the safety net
