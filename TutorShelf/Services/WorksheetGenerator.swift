@@ -170,6 +170,7 @@ enum WorksheetGenerator {
 
         // Last step before printing: stretch work boxes and spacing into any room that's still empty.
         // Done here, after every reload above, because a reload would undo it.
+        try await renderer.fitDrawings()
         try await renderer.fillGaps()
 
         #if DEBUG

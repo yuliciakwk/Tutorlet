@@ -62,9 +62,11 @@ enum WorksheetHTML {
         .ring .mascot-slot.peek, .cert .medal .mascot-slot.peek { align-self: flex-end; }
         .ring .mascot-slot.peek svg { width: 62px; max-height: none; margin-bottom: -10px; }
         .cert .medal .mascot-slot.peek { width: 126px; }
-        /* Self-check strip: the icons never shrink; long wording wraps instead of running under them. */
+        /* Self-check strip, one row: the label-and-icons part never gets narrower than its
+           icons (only its words wrap); the write-in part on the right takes the space left and wraps. */
         .selfcheck { gap: 16px; }
-        .selfcheck > * { min-width: 0; }
+        .selfcheck > * { flex: 0 1 auto; min-width: min-content; }
+        .selfcheck > :last-child:not(:first-child):not(.stars):not(.hearts) { flex: 1 1 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
         .selfcheck .stars, .selfcheck .hearts { flex-shrink: 0; }
         \(icons == "hearts" ? "" : starDecorations)
         </style>
@@ -244,6 +246,43 @@ final class WorksheetRenderer: NSObject, WKNavigationDelegate {
             return PageSize(lowest: values[0].doubleValue, content: values[1].doubleValue,
                             stripTop: values[2].doubleValue, hasStrip: values[3].intValue == 1)
         }
+    }
+
+    // Fits every picture the AI drew inside its circle (part header, certificate medal, cover).
+    // The AI draws on a big canvas with empty space around the picture, so first trim the canvas
+    // to the picture's real edges, then give it a fixed size and centre it. The app's own
+    // peeking mascots are left alone.
+    func fitDrawings() async throws {
+        let script = """
+        const sizeFor = svg => {
+          if (svg.closest('.ring')) return 60;
+          if (svg.closest('.medal')) return 112;
+          const friends = svg.closest('.friends');
+          if (friends) return friends.querySelectorAll(':scope svg').length > 1 ? 92 : 118;
+          return 96;
+        };
+        document.querySelectorAll('.ring svg, .cert .medal:not(.star) svg, .friends svg, .cover-band .mascot svg').forEach(svg => {
+          if (svg.ownerSVGElement || svg.closest('.peek')) return;   // inner parts, or the app's own mascots
+          let box;
+          try { box = svg.getBBox(); } catch (e) { return; }
+          if (!box.width || !box.height) return;
+          const pad = Math.max(box.width, box.height) * 0.06;      // room for outlines
+          svg.setAttribute('viewBox', [box.x - pad, box.y - pad, box.width + pad * 2, box.height + pad * 2].join(' '));
+          svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+          svg.removeAttribute('width');
+          svg.removeAttribute('height');
+          const size = sizeFor(svg) + 'px';
+          for (const [name, value] of [['width', size], ['height', size], ['max-height', 'none'], ['margin', '0']]) {
+            svg.style.setProperty(name, value, 'important');
+          }
+          const slot = svg.closest('.mascot-slot');
+          if (slot) slot.style.setProperty('width', 'auto', 'important');
+          const parent = (slot || svg).parentElement;
+          if (parent.matches('.ring, .medal')) (slot || svg).style.setProperty('align-self', 'center', 'important');
+        });
+        return true;
+        """
+        _ = try await webView.callAsyncJavaScript(script, contentWorld: .page)
     }
 
     // Uses up empty space at the bottom of question pages without adding anything new:
