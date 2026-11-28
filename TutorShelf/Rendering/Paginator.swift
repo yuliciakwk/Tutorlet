@@ -43,16 +43,20 @@ nonisolated struct BlockMetrics: Equatable {
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
     var maxExtraLines = 3             // writing gets up to this many extra lines
-    var maxExtraGap = 40.0            // then questions spread apart by up to this much
+    var maxExtraGap = 48.0            // then questions spread apart by up to this much
     var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
     var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
     var sparsePage = 0.6              // a last page less full than this gets squeezed or trimmed
     var bottomAir = 8.0               // never fill right up to the footer
 
-    // Average letter width as a share of the font size. A bit generous on purpose:
-    // an estimate that's slightly too tall wastes a little space, one that's too short overflows.
-    var letterWidth = 0.52
-    var boldLetterWidth = 0.57
+    // Estimates, used only when a block wasn't measured (for example in a test without a web view).
+    // Average letter width as a share of the font size.
+    var letterWidth = 0.5
+    var boldLetterWidth = 0.55
+
+    // Real heights from BlockMeasurer, keyed by BlockRenderer.measureKey. When a block is in
+    // here, its measured height is used instead of the estimate below.
+    var measured: [String: Double] = [:]
 
     static let standard = BlockMetrics()
 
@@ -63,7 +67,7 @@ nonisolated struct BlockMetrics: Equatable {
     // How many lines a piece of text takes at a given width.
     func lines(_ text: String, width: Double, size: Double? = nil, bold: Bool = false) -> Int {
         let perLetter = (size ?? fontSize) * (bold ? boldLetterWidth : letterWidth)
-        let usable = width * 0.94     // lines end early, because words aren't split
+        let usable = width * 0.95     // lines end early, because words aren't split
         return text.split(separator: "\n", omittingEmptySubsequences: false)
             .map { max(1, Int((Double($0.count) * perLetter / usable).rounded(.up))) }
             .reduce(0, +)
@@ -84,6 +88,9 @@ nonisolated struct BlockMetrics: Equatable {
     // MARK: - Block heights (each matches its rules in blocks.css)
 
     func height(of kind: PageBlock.Kind) -> Double {
+        if let key = BlockRenderer.measureKey(kind, metrics: self), let real = measured[key] {
+            return real
+        }
         switch kind {
         case .header(let title, _):
             // title, 4 gap, minutes line, 8 padding, 2 border
@@ -310,10 +317,10 @@ nonisolated enum Paginator {
                 if let squeezed = squeeze(built.blocks, partTitle: part.title, fewerThan: target, metrics: metrics) {
                     partPages = squeezed
                 } else {
-                    // Still too long: drop a few questions (at most 1 in 5) from the longest
+                    // Still too long: drop a few questions (at most 1 in 4) from the longest
                     // section until it fits. Claude wrote more than the pages it was asked for.
                     var shorter = content
-                    let limit = max(1, content.drawnItemCount / 5)
+                    let limit = max(1, content.drawnItemCount / 4)
                     for dropped in 1...limit {
                         guard let next = shorter.droppingOneItem() else { break }
                         shorter = next

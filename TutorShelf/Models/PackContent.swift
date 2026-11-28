@@ -146,8 +146,14 @@ nonisolated struct TipBox: Equatable {
     var text: String
 }
 
-nonisolated enum ContentError: Error {
+nonisolated enum ContentError: LocalizedError {
     case unusable(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unusable(let why): "Couldn't use this: \(why)."
+        }
+    }
 }
 
 // MARK: - Decoding (JSON → Swift)

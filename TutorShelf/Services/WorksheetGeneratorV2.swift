@@ -38,22 +38,15 @@ enum WorksheetGeneratorV2 {
         let parts = plan.parts.indices.compactMap { written[$0] }
         #if DEBUG
         print("⏱ v2 content: \(Stopwatch.seconds(since: packStarted))")
+        saveLastPack(GeneratedPackV2(plan: plan, parts: parts))   // so the layout can be re-run for free
         #endif
 
-        // 2–4. Compute, lay out, draw. MathEngine already checked every arithmetic item while
-        // decoding; the answers go into the answer key in M4.
+        // 2–5. Measure, lay out, draw and print. MathEngine already checked every arithmetic
+        // item while decoding; the answers go into the answer key in M4.
         progress("Laying out the pages…")
-        let layoutStarted = ContinuousClock.now
-        let layout = Paginator.layout(parts: parts)
-        let html = BlockRenderer.document(for: layout, title: plan.title, css: try BlockRenderer.stylesheet())
+        let (layout, pdf) = try await render(parts: parts, title: plan.title)
 
-        // 5. PDF, with the safety net for any estimate that was off.
-        let renderer = WorksheetRenderer()
-        try await renderer.load(html: html)
         #if DEBUG
-        let overflowing = try await renderer.overflowingPages()
-        print(overflowing.isEmpty ? "✅ v2: every page fits"
-                                  : "⚠️ v2: pages \(overflowing.map { $0 + 1 }) ran long and were shrunk")
         // Per part: what was asked for and what came back, to see where extra pages come from.
         for (index, part) in parts.enumerated() {
             let minutes = plan.parts[index].minutes ?? 10
@@ -62,6 +55,27 @@ enum WorksheetGeneratorV2 {
             print("v2 part \(index + 1) \"\(part.title)\": \(minutes) min, asked for \(pages(forMinutes: minutes)) "
                   + "page\(pages(forMinutes: minutes) == 1 ? "" : "s"), got \(items) items → \(pagesUsed) pages")
         }
+        print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
+        #endif
+        // Save the content as laid out (after any trimming), so the answer key will match the pages.
+        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf)
+    }
+
+    // Measures the blocks, lays out the pages, draws them and makes the PDF. Never calls Claude,
+    // so it can be re-run on saved content for free (see EngineV2Debug).
+    static func render(parts: [PartContent], title: String) async throws -> (layout: PackLayout, pdf: Data) {
+        let started = ContinuousClock.now
+        let css = try BlockRenderer.stylesheet()
+        let metrics = try await BlockMeasurer().measure(parts, metrics: .standard, css: css)
+        let layout = Paginator.layout(parts: parts, metrics: metrics)
+        let html = BlockRenderer.document(for: layout, title: title, css: css, metrics: metrics)
+
+        let renderer = WorksheetRenderer()
+        try await renderer.load(html: html)
+        #if DEBUG
+        let overflowing = try await renderer.overflowingPages()
+        print(overflowing.isEmpty ? "✅ v2: every page fits"
+                                  : "⚠️ v2: pages \(overflowing.map { $0 + 1 }) ran long and were shrunk")
         if layout.trimmedItems > 0 {
             print("v2: \(layout.trimmedItems) questions dropped so parts fit their pages")
         }
@@ -69,17 +83,25 @@ enum WorksheetGeneratorV2 {
             print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
         }
         #endif
-        try await renderer.shrinkOverflowingPages(below: layout.pages.count)
-        progress("Making the PDF…")
+        try await renderer.shrinkOverflowingPages(below: layout.pages.count)   // the safety net
         let pdf = try await renderer.makePDF(pageCount: layout.pages.count)
-
         #if DEBUG
-        print("⏱ v2 layout and PDF: \(Stopwatch.seconds(since: layoutStarted))")
-        print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
+        print("⏱ v2 measure, layout and PDF: \(Stopwatch.seconds(since: started))")
         #endif
-        // Save the content as laid out (after any trimming), so the answer key will match the pages.
-        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf)
+        return (layout, pdf)
     }
+
+    #if DEBUG
+    // The last pack's content exactly as Claude wrote it, kept for EngineV2Debug.
+    static var lastPackURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("last-v2-pack.json")
+    }
+
+    static func saveLastPack(_ pack: GeneratedPackV2) {
+        try? JSONEncoder().encode(pack).write(to: lastPackURL)
+    }
+    #endif
 
     // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.
     static func content(part index: Int, plan: PackPlan, system: String, context: String) async throws -> PartContent {

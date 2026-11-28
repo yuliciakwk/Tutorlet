@@ -74,6 +74,20 @@ struct WorksheetList: View {
                 Text("Engine v2 sample PDF").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
+
+            // Lays out the last v2 pack again with the current code. No Claude calls, so it's free.
+            Button {
+                Task {
+                    do {
+                        previewURL = try await EngineV2Debug.lastPackPDF(for: student)
+                    } catch {
+                        print("❌ v2 last pack: \(error.localizedDescription)")
+                    }
+                }
+            } label: {
+                Text("Re-lay out last v2 pack (free)").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
             #endif
         }
         .fileImporter(isPresented: $showingImporter,

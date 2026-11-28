@@ -1,53 +1,65 @@
 #if DEBUG
 import Foundation
 
-// Engine v2, milestone M2 check: lays out the sample content, draws it with the
-// plain skin and makes a PDF. Run it from the "Engine v2 sample PDF" button on a
-// student's Worksheets tab; the results print in the Xcode console.
+// Engine v2 checks that never call Claude, so they cost nothing to run:
+// - samplePDF: the built-in sample content (the M2 check).
+// - lastPackPDF: the questions from the last v2 pack you made (or saved to a lesson),
+//   laid out again with the current code. Use it to test layout changes for free.
+// Both print the fit check in the Xcode console.
 @MainActor
 enum EngineV2Debug {
     static func samplePDF() async throws -> URL {
-        let start = ContinuousClock.now
         guard let part = PartContent.sample else {
             throw ContentError.unusable("the sample part didn't decode")
         }
-
         // Two parts, the second twice as long, so the check covers page breaks,
         // "continued" pages and a new part starting on a new page.
         var bossLevel = part
         bossLevel.title = "Boss Level"
         bossLevel.sections += part.sections
+        return try await pdf(parts: [part, bossLevel], title: "Engine v2 sample")
+    }
+
+    static func lastPackPDF(for student: Student) async throws -> URL {
+        guard let pack = lastPack(for: student) else {
+            throw ContentError.unusable("no v2 pack yet: make one with the beta switch on first")
+        }
+        return try await pdf(parts: pack.parts, title: pack.plan.title)
+    }
+
+    // The last pack made on this device, or else the newest v2 pack saved to one of this student's lessons.
+    static func lastPack(for student: Student) -> GeneratedPackV2? {
+        if let data = try? Data(contentsOf: WorksheetGeneratorV2.lastPackURL),
+           let pack = try? JSONDecoder().decode(GeneratedPackV2.self, from: data) {
+            return pack
+        }
+        for worksheet in student.worksheets.sorted(by: { $0.addedOn > $1.addedOn }) {
+            if let data = worksheet.content, let pack = try? JSONDecoder().decode(GeneratedPackV2.self, from: data) {
+                return pack
+            }
+        }
+        return nil
+    }
+
+    // Same steps as a real pack after Claude: measure, lay out, draw, PDF. Then prints how much
+    // room each page has left; with measured heights that is what you'll see on the page.
+    private static func pdf(parts: [PartContent], title: String) async throws -> URL {
+        let start = ContinuousClock.now
+        let (layout, pdf) = try await WorksheetGeneratorV2.render(parts: parts, title: title)
 
         let metrics = BlockMetrics.standard
-        let layout = Paginator.layout(parts: [part, bossLevel], metrics: metrics)
-        let html = BlockRenderer.document(for: layout, title: "Engine v2 sample",
-                                          css: try BlockRenderer.stylesheet(), metrics: metrics)
-        print("⏱ v2 layout: \(layout.pages.count) pages in \(Stopwatch.seconds(since: start))"
-              + " (\(layout.skippedItems) number lines, ten-frames and bar models wait for M5)")
-
-        let renderer = WorksheetRenderer()
-        try await renderer.load(html: html)
-
-        // The check: every page fits, and the drawn content ends where the plan said.
-        let measured = try await renderer.measurePages()
-        let overflowing = try await renderer.overflowingPages()
-        for (index, page) in layout.pages.enumerated() where index < measured.count {
-            // The score strip sits at the bottom of the page, so a page with one is planned to the bottom.
+        for (index, page) in layout.pages.enumerated() {
             let hasStrip = page.blocks.contains { if case .scoreStrip = $0.kind { return true } else { return false } }
-            let planned = metrics.marginTop + (hasStrip ? metrics.contentHeight : page.usedHeight * page.scale)
-            let real = measured[index].content
-            let fits = !overflowing.contains(index)
-            print("v2 page \(index + 1): planned to \(Int(planned)), drawn to \(Int(real)), "
-                  + (fits ? "fits" : "❌ OVERFLOWS")
-                  + (real > planned + 1 ? " ⚠️ an estimate was too small" : ""))
+            let empty = metrics.contentHeight - page.usedHeight * page.scale
+            print("v2 page \(index + 1) (\(page.partTitle)): "
+                  + (hasStrip ? "score strip at the bottom, " : "")
+                  + "\(Int(max(empty, 0)))pt left empty"
+                  + (page.scale < 1 ? ", drawn at \(Int((page.scale * 100).rounded()))%" : ""))
         }
-        print(overflowing.isEmpty ? "✅ v2: every page fits" : "❌ v2: pages \(overflowing.map { $0 + 1 }) overflow")
 
-        try await renderer.shrinkOverflowingPages(below: layout.pages.count)   // the safety net
-        let pdf = try await renderer.makePDF(pageCount: layout.pages.count)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Engine v2 sample.pdf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(title.replacingOccurrences(of: "/", with: "-")).pdf")
         try pdf.write(to: url)
-        print("⏱ v2 sample PDF in \(Stopwatch.seconds(since: start))")
+        print("⏱ v2 \(title): \(layout.pages.count) pages in \(Stopwatch.seconds(since: start)), no Claude calls")
         return url
     }
 }

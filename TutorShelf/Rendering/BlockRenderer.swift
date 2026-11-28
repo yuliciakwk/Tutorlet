@@ -63,6 +63,43 @@ nonisolated enum BlockRenderer {
         """
     }
 
+    // MARK: - Measuring
+
+    // Blocks whose height depends on their text are measured (see BlockMeasurer); the key is the
+    // block's own HTML, with question numbers set to 0 since the number column has a fixed width.
+    // Blocks with fixed heights (name and date, sums, score strip…) return nil.
+    static func measureKey(_ kind: PageBlock.Kind, metrics: BlockMetrics) -> String? {
+        switch kind {
+        case .header, .lesson, .sectionBar, .tip:
+            return html(for: kind, metrics: metrics)
+        case .question(_, let item):
+            return html(for: .question(number: 0, item: item), metrics: metrics)
+        case .continued, .nameDate, .sums, .scoreStrip:
+            return nil
+        }
+    }
+
+    // One column as wide as the page's content, with each block at its natural height.
+    static func measuringDocument(_ blocks: [String], css: String, metrics: BlockMetrics, skin: String = "plain") -> String {
+        let items = blocks.map { "<div class=\"blk\">\($0)</div>" }.joined()
+        return """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=\(Int(metrics.pageWidth))">
+        <style>
+        \(css)
+        </style>
+        </head>
+        <body class="skin-\(skin)" style="\(variables(metrics))">
+        \(symbols)
+        <div class="measure" style="width:\(px(metrics.contentWidth));display:flex;flex-direction:column">\(items)</div>
+        </body>
+        </html>
+        """
+    }
+
     // A squeezed page is drawn slightly smaller with CSS zoom. Its content box is made taller by
     // the same amount, so after shrinking it still reaches the footer.
     static func contentStyle(_ page: LaidOutPage, metrics: BlockMetrics) -> String {
