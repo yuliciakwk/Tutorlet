@@ -83,7 +83,7 @@ nonisolated enum BlockRenderer {
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
-        case .continued, .nameDate, .sums, .scoreStrip, .keyRow, .certificate, .cover, .scratch:
+        case .continued, .nameDate, .sums, .workSums, .scoreStrip, .keyRow, .certificate, .cover, .scratch:
             return nil                // key rows are measured cell by cell (keyCellKey)
         }
     }
@@ -189,6 +189,15 @@ nonisolated enum BlockRenderer {
 
         case .keyNote(let note):
             return "<p class=\"knote\">\(escape(note))</p>"
+
+        case .workSums(let row):
+            let cards = row.map { item in
+                "<div class=\"wcard\"><div class=\"wq\"><span class=\"n\">\(item.number).</span>"
+                + "<span class=\"expr\">\(escape(item.expression)) =</span></div>"
+                + "<div class=\"work\" style=\"height:\(px(metrics.workSmall + stretch))\"></div>"
+                + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div></div>"
+            }.joined()
+            return "<div class=\"wsums\">\(cards)</div>"
 
         case .scratch(let height):
             return "<div class=\"scratch\" style=\"height:\(px(height.rounded(.down)))\"><span>Working space</span></div>"

@@ -319,3 +319,9 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 /* "Working space" at the bottom of a page with room to spare */
 .scratch { border: 1px dashed var(--soft); border-radius: var(--radius); padding: 6px 10px; }
 .scratch span { font-size: var(--fs-s); line-height: var(--lh-s); color: var(--muted); }
+
+/* Hard sums with work boxes, two to a row */
+.wsums { display: flex; gap: 16px; }
+.wcard { flex: 0 0 calc(50% - 8px); min-width: 0; }
+.wq { display: flex; align-items: center; height: var(--lh); font-size: var(--fs-sum); line-height: var(--lh); }
+.wq .n { width: var(--num-w); flex: none; font-weight: 700; color: var(--accent); }

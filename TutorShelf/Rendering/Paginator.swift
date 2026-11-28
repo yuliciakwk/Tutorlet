@@ -51,6 +51,7 @@ nonisolated struct BlockMetrics: Equatable {
     var maxWorkGrowth = 100.0         // a work box can get this much taller
     var maxExtraLines = 3             // writing gets up to this many extra lines
     var maxExtraGap = 48.0            // then questions spread apart by up to this much
+    var comfortableGap = 18.0         // beyond this, spare room becomes a "Working space" box instead
     var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
     var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
     var sparsePage = 0.6              // a last page less full than this gets squeezed or trimmed
@@ -183,6 +184,8 @@ nonisolated struct BlockMetrics: Equatable {
             return Double(lines(note, width: contentWidth, size: smallSize)) * smallLine
         case .scratch(let height):
             return height
+        case .workSums:
+            return workSumHeight
         }
     }
 
@@ -248,10 +251,13 @@ nonisolated struct BlockMetrics: Equatable {
         }
     }
 
+    // A row of hard sums: the sum, its work box, then the answer box.
+    var workSumHeight: Double { lineHeight + 6 + workSmall + 6 + answerBoxHeight }
+
     // How much a block can take when there's space to spare.
     func growRoom(_ kind: PageBlock.Kind) -> Double {
         switch kind {
-        case .question(_, .word): return maxWorkGrowth
+        case .question(_, .word), .workSums: return maxWorkGrowth
         case .question(_, .written): return Double(maxExtraLines) * writingLine
         default: return 0
         }
@@ -326,6 +332,7 @@ nonisolated struct PageBlock: Equatable {
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
         case keyNote(String)                           // a line under a part's answers, like the bingo decoys
         case scratch(height: Double)                   // "Working space" at the bottom of a page with room to spare
+        case workSums([NumberedSum])                   // hard sums (long division…): side by side, each with a work box
     }
 
     var kind: Kind
@@ -346,7 +353,7 @@ nonisolated struct PageBlock: Equatable {
     // Blocks that can move to the next page with the score strip (not the top of a page).
     var canCarry: Bool {
         switch kind {
-        case .sectionBar, .sums, .question, .tip, .bingo: return true
+        case .sectionBar, .sums, .workSums, .question, .tip, .bingo: return true
         default: return false
         }
     }
@@ -659,12 +666,12 @@ nonisolated enum Paginator {
         let hasQuestions = page.blocks.contains {
             switch $0.kind { case .question, .sums: return true; default: return false }
         }
-        if hasQuestions, spare > max(spots, 1) * metrics.maxExtraGap {
+        if hasQuestions, spare > max(spots, 1) * metrics.comfortableGap {
             let at = page.blocks.lastIndex { if case .scoreStrip = $0.kind { return true } else { return false } }
                 ?? page.blocks.endIndex
             page.blocks.insert(PageBlock(.scratch(height: 0), metrics: metrics), at: at)
             spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
-            let extra = metrics.maxExtraGap / 2
+            let extra = metrics.comfortableGap
             let height = spare - page.gap - extra * spots
             if height >= 60 {
                 page.blocks[at] = PageBlock(.scratch(height: height), metrics: metrics)
@@ -732,6 +739,18 @@ nonisolated enum Paginator {
         return pages
     }
 
+    // Sums a student can't do in their head: long division (dividing a number of 100 or more,
+    // or by 10 or more), and multiplying two numbers of 10 or more unless one is a multiple of 10.
+    static func needsWork(_ item: NumberedSum) -> Bool {
+        guard let sum = item.sum else { return false }
+        let a = abs(sum.a), b = abs(sum.b)
+        switch sum.op {
+        case .divide: return a >= 100 || b >= 10
+        case .multiply: return a >= 10 && b >= 10 && a % 10 != 0 && b % 10 != 0 || (a >= 100 && b >= 10) || (b >= 100 && a >= 10)
+        default: return false
+        }
+    }
+
     // Section bars, rows of sums, questions and tips, numbered 1, 2, 3… through the part.
     static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         var blocks: [PageBlock] = []
@@ -747,9 +766,20 @@ nonisolated enum Paginator {
             func flushSums() {
                 guard !sums.isEmpty else { return }
                 let perRow = sumLayout == .inline ? metrics.inlineSumsPerRow : metrics.verticalSumsPerRow
-                for start in stride(from: 0, to: sums.count, by: perRow) {
-                    let row = Array(sums[start..<min(start + perRow, sums.count)])
-                    sectionBlocks.append(PageBlock(.sums(row, layout: sumLayout), metrics: metrics))
+                // Runs of hard sums (long division, multi-digit multiplication) get work boxes,
+                // two to a row; the rest stay in rows of sums.
+                var start = 0
+                while start < sums.count {
+                    let working = sumLayout == .inline && Self.needsWork(sums[start])
+                    var end = start
+                    while end < sums.count && (sumLayout == .inline && Self.needsWork(sums[end])) == working { end += 1 }
+                    let run = Array(sums[start..<end])
+                    let size = working ? 2 : perRow
+                    for first in stride(from: 0, to: run.count, by: size) {
+                        let row = Array(run[first..<min(first + size, run.count)])
+                        sectionBlocks.append(PageBlock(working ? .workSums(row) : .sums(row, layout: sumLayout), metrics: metrics))
+                    }
+                    start = end
                 }
                 sums = []
             }
