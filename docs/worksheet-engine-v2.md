@@ -148,8 +148,9 @@ Changed (small):
   only until M6), and only use `short`/`word` for answers the app can't compute.
 - [x] **M4 Answer key + student/tutor copies.** One render: the tutor PDF is the pages plus the key;
   the student PDF drops the key pages. Saved as `fileData` (student) and `tutorFileData` (tutor).
-- [ ] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate. Until then the paginator
-  skips these items and `content-prompt.txt` doesn't offer them; M5 adds them to the prompt.
+- [x] **M5 Visual blocks:** number line, ten-frame, bar model, bingo, certificate. The app draws the pictures as
+  SVG; `BingoBuilder` makes a 3 × 3 board from a part's answers when the part sets `"bingo": true`; the
+  certificate is the last page when the plan has one. All offered in `content-prompt.txt`.
 - [ ] **M6 More math the app computes.** New item types, each a `ContentItem` case plus a `MathEngine.solve`:
   `decimal` (2.5 + 1.3, using `Decimal`), `fraction` (1/2 + 1/4 = 3/4, simplified), `round` (4,682 to the
   nearest 100), `fractionOf` (1/4 of 12). Optional `check` on word problems (e.g. `"4000 × 100"`): the app
