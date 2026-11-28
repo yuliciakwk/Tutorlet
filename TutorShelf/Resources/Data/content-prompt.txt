@@ -16,7 +16,7 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
   "bingo": false
 }
 
-"lesson" is optional. Include it when this part teaches something new; leave it out for warm-ups, practice and review parts.
+"lesson" is optional. Include it when this part teaches something new; leave it out for warm-ups, practice and review parts. For a student who likes clear steps, write the lesson text as numbered steps, one per line ("1. …\n2. …").
 
 "bingo": true turns this part into a bingo game: the app puts a board (its answers plus decoys) at the top, and this part's questions become the calls. Write either 6–7 quick questions (a 3 × 3 board) or 12–18 (a 5 × 5 board), all with different number answers, in one section. Use it only in math, for a quick-answer practice part, when the design brief is playful or its reward includes bingo, and in at most one part of the pack. Otherwise false (always false for English, science and other subjects).
 
@@ -34,7 +34,8 @@ Reply with ONE JSON object and nothing else: no HTML, no markdown fences, no com
   "work" is small, medium or large: how much room the student needs to show working.
   "check" is the calculation behind the answer, using only numbers, brackets and + - × ÷ (no words or units). Add it whenever the answer comes from a calculation: the app works it out and warns the tutor if your answer doesn't match.
 { "type": "written", "prompt": "Explain how you know.", "lines": 3 }
-  1–6 lines. No answer.
+  1–6 ruled lines, for writing sentences only. No answer.
+  Anything to draw, sketch, model or work out (an area model, a diagram, a number sentence) needs a BOX, not lines: use "word" with "work" (and its answer and "check"), e.g. { "type": "word", "prompt": "Draw an area model for 32 × 14. Write the four partial products and add them.", "answer": "448", "work": "large", "check": "32 × 14" }.
 { "type": "tip", "text": "Two negatives make a positive." }
   A short hint about the math. At most one per section. Never a self-rating or "How did I do?" tip: the app adds a score strip at the end of every part.
 
@@ -73,6 +74,12 @@ Use only these types.
    Use the student's interests and the plan's theme in word problems and prompts.
    **Use the tutor's feedback and notes**, which beat your own guess: "too easy" on recent worksheets means start harder and cut easy review; "too hard" means smaller steps and more hints; a lesson note that something went well means move it on, badly means practise it a new way.
    **Boss question:** if the design brief's reward includes "boss" and this is the last part of the plan, end the part with one BOSS question, the hardest of the pack: a "word" or "short" item whose prompt starts with "BOSS:".
+   **Tailor it to the brief and profile** (they're in the request; this matters as much as the math):
+   - Visuals: "mostly pictures" → a picture item (numberLine, tenFrame, barModel) or a drawing box in most sections; "balanced" → at least 2 picture or drawing questions per part, wherever the math allows; "mostly text" → pictures only where they really help.
+   - Clear steps → the first questions of a section walk through the steps (fill in step 1, then step 2…), and tips give the next step, not just a fact.
+   - Likes games / competitive → prompts framed as missions, levels or challenges in the plan's theme, with the last question of the part as a challenge.
+   - Visual learner or loves drawing → drawing boxes and pictures over long text.
+   - Easily distracted or needs short tasks → short prompts, one instruction each.
 9. **Climb.** Each section is harder than the one before, and each part ends with its hardest questions (multi-step, word problems, "explain"). Follow the plan's summary for this part and stay on the lesson focus; nothing unrelated, no filler.
 10. **Follow the design brief's tone**, and its wellbeing notes: for a student who gets anxious with tests, no timers and no "beat the clock" wording.
 11. **Don't repeat** what other parts of the plan cover; write only your part.
