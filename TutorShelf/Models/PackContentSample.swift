@@ -255,6 +255,14 @@ nonisolated enum EngineV2Check {
         }
         checks.append(compare("M6: check sums", sums, ["14", "21", "7", "6", "15", "30"]))
 
+        // Area model: split by place value, and the key shows each part.
+        let area = AreaModel(a: 32, b: 14, prompt: "")
+        checks.append(compare("Area model 32 × 14", [MathEngine.solve(area)], ["448 (300 + 120 + 20 + 8)"]))
+        let split = [345, 305, 7].map { number in
+            MathEngine.placeValueParts(number).map { String($0) }.joined(separator: " + ")
+        }
+        checks.append(compare("Place-value parts", split, ["300 + 40 + 5", "300 + 5", "7"]))
+
         // Saving and reading back keeps every new item the same.
         if let saved = try? JSONEncoder().encode(part),
            let reloaded = try? JSONDecoder().decode(PartContent.self, from: saved) {

@@ -20,6 +20,7 @@ nonisolated enum MathEngine {
         case .fraction(let x): return solve(x)
         case .fractionOf(let x): return solve(x)
         case .round(let x): return solve(x)
+        case .areaModel(let x): return solve(x)
         case .written, .tip: return nil
         }
     }
@@ -244,6 +245,29 @@ nonisolated enum MathEngine {
 
     static func gcd(_ a: Int, _ b: Int) -> Int {
         b == 0 ? max(a, 1) : gcd(b, a % b)
+    }
+
+    // MARK: - Area models
+
+    // 32 × 14 → "448 (300 + 120 + 20 + 8)": the total, then each cell row by row, so the tutor
+    // can check the partial products.
+    static func solve(_ x: AreaModel) -> String {
+        let cells = x.rows.flatMap { row in x.columns.map { row * $0 } }
+        return format(x.a * x.b) + " (" + cells.map { format($0) }.joined(separator: " + ") + ")"
+    }
+
+    // 345 → [300, 40, 5]; 305 → [300, 5] (no zero parts).
+    static func placeValueParts(_ number: Int) -> [Int] {
+        var parts: [Int] = []
+        var place = 1
+        var rest = abs(number)
+        while rest > 0 {
+            let digit = rest % 10
+            if digit != 0 { parts.insert(digit * place, at: 0) }
+            rest /= 10
+            place *= 10
+        }
+        return parts.isEmpty ? [0] : parts
     }
 
     // MARK: - Rounding

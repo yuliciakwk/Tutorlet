@@ -44,6 +44,7 @@ nonisolated struct BlockMetrics: Equatable {
     var numberLineHeight = 44.0       // the drawn number line
     var tenFrameHeight = 54.0         // a 2 × 5 frame of 26pt squares
     var barModelHeight = 62.0         // two rows of bars
+    var areaCellHeight = 40.0         // area model: each row of cells
     var bingoCell = 46.0              // bingo board: each square this tall, 6pt apart
 
     // Filling empty space (see Paginator.fill)
@@ -118,6 +119,11 @@ nonisolated struct BlockMetrics: Equatable {
 
     func textWidth(_ text: String, size: Double? = nil) -> Double {
         Double(text.count) * (size ?? fontSize) * letterWidth
+    }
+
+    // The labels along the top, then the rows of cells.
+    func areaModelHeight(rows: Int) -> Double {
+        18 + Double(rows) * areaCellHeight + 2
     }
 
     func workHeight(_ work: WordProblem.WorkSpace) -> Double {
@@ -210,6 +216,8 @@ nonisolated struct BlockMetrics: Equatable {
             return text(x.prompt, width: bodyWidth) + 6 + max(barModelHeight, answerBoxHeight)
         case .round(let x):
             return max(text(x.prompt, width: bodyWidth - answerBoxWidth - 10), answerBoxHeight)
+        case .areaModel(let x):
+            return text(x.prompt, width: bodyWidth) + 6 + max(areaModelHeight(rows: x.rows.count), answerBoxHeight)
         case .decimal(let x):
             if let prompt = x.prompt {     // written out, with places: a row like a short answer
                 return max(text(prompt, width: bodyWidth - answerBoxWidth - 10), answerBoxHeight)
@@ -725,7 +733,7 @@ nonisolated extension ContentItem {
     var isNumbered: Bool {
         switch self {
         case .arithmetic, .short, .choice, .fill, .word, .written, .numberLine, .tenFrame, .barModel,
-             .decimal, .fraction, .fractionOf, .round: return true
+             .decimal, .fraction, .fractionOf, .round, .areaModel: return true
         case .tip: return false
         }
     }

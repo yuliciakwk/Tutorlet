@@ -10,8 +10,14 @@ import Foundation
 enum EngineV2Debug {
     // The sample in any skin, at the student's level, with the skin's own colours ("bright").
     static func samplePDF(skin: String = "plain", level: String = "Intermediate") async throws -> URL {
-        guard let part = PartContent.sample else {
+        guard var part = PartContent.sample else {
             throw ContentError.unusable("the sample part didn't decode")
+        }
+        // An area model too, so the grid shows up in the free sample (added here, not in the
+        // sample JSON, so the M1 checks still count the same items).
+        if part.sections.count > 1 {
+            part.sections[1].items.append(.areaModel(AreaModel(
+                a: 32, b: 14, prompt: "Fill in the area model for 32 × 14, then add the parts.")))
         }
         // Two parts: the sample (it runs onto a second page, so page breaks are covered) and a
         // short practice part with a bingo board, like a real 10-minute part.

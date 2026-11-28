@@ -46,6 +46,8 @@ Pictures (the app draws them; NO answer: the app works it out):
 { "type": "tenFrame", "count": 7, "prompt": "How many dots? How many more make 10?" }
   count 0–20 (more than 10 shows two frames). The answer is the count, so ask about the count.
 { "type": "barModel", "parts": [12, 8], "unknown": "total", "prompt": "Mia has 12 red and 8 blue beads. How many beads?" }
+{ "type": "areaModel", "a": 32, "b": 14, "prompt": "Fill in the area model for 32 × 14, then add the parts." }
+  areaModel draws a grid split by place value (30 + 2 by 10 + 4) with empty cells for the partial products. Use it for multi-digit multiplication (numbers from 2 to 999), mostly Grades 3–6. Give no answer: the app works it out.
   2–5 parts, each with its REAL value (whole numbers). "unknown" is "total" or the position of the hidden part, counting from 0; the app shows "?" there.
 Use pictures where they help understanding, mostly for Primary and visual learners: at most 2 per section.
 
@@ -75,7 +77,7 @@ Use only these types.
    **Use the tutor's feedback and notes**, which beat your own guess: "too easy" on recent worksheets means start harder and cut easy review; "too hard" means smaller steps and more hints; a lesson note that something went well means move it on, badly means practise it a new way.
    **Boss question:** if the design brief's reward includes "boss" and this is the last part of the plan, end the part with one BOSS question, the hardest of the pack: a "word" or "short" item whose prompt starts with "BOSS:".
    **Tailor it to the brief and profile** (they're in the request; this matters as much as the math):
-   - Visuals: "mostly pictures" → a picture item (numberLine, tenFrame, barModel) or a drawing box in most sections; "balanced" → at least 2 picture or drawing questions per part, wherever the math allows; "mostly text" → pictures only where they really help.
+   - Visuals: "mostly pictures" → a picture item (numberLine, tenFrame, barModel, areaModel) or a drawing box in most sections; "balanced" → at least 2 picture or drawing questions per part, wherever the math allows; "mostly text" → pictures only where they really help.
    - Clear steps → the first questions of a section walk through the steps (fill in step 1, then step 2…), and tips give the next step, not just a fact.
    - Likes games / competitive → prompts framed as missions, levels or challenges in the plan's theme, with the last question of the part as a challenge.
    - Visual learner or loves drawing → drawing boxes and pictures over long text.

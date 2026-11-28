@@ -53,6 +53,7 @@ nonisolated enum ContentItem: Codable, Equatable {
     case fraction(FractionSum)
     case fractionOf(FractionOf)
     case round(Rounding)
+    case areaModel(AreaModel)
 }
 
 // MARK: - The item types
@@ -146,6 +147,17 @@ nonisolated struct BarModel: Equatable {
     var parts: [Int]
     var unknown: Unknown
     var prompt: String
+}
+
+// A × B drawn as a grid split by place value (32 × 14 → 30 + 2 by 10 + 4). The cells are left
+// for the partial products; MathEngine works out the parts and the total.
+nonisolated struct AreaModel: Equatable {
+    var a: Int
+    var b: Int
+    var prompt: String
+
+    var columns: [Int] { MathEngine.placeValueParts(a) }   // along the top
+    var rows: [Int] { MathEngine.placeValueParts(b) }      // down the side
 }
 
 // Called TipBox so it doesn't clash with TipKit's `Tip`.
@@ -432,6 +444,16 @@ nonisolated extension ContentItem {
         case "tip":
             self = .tip(TipBox(text: try c.decode(String.self, forKey: .text)))
 
+        case "areaModel":
+            let a = try c.decode(Int.self, forKey: .a)
+            let b = try c.decode(Int.self, forKey: .b)
+            // 2 to 999 each, so the grid is at most 3 × 3.
+            guard (2...999).contains(a), (2...999).contains(b) else {
+                throw ContentError.unusable("an area model needs two numbers from 2 to 999")
+            }
+            self = .areaModel(AreaModel(a: a, b: b,
+                                        prompt: c.optionalText(.prompt) ?? "Fill in the area model, then add the parts."))
+
         case "decimal":
             guard let op = MathOp(symbol: try c.decode(String.self, forKey: .op)) else {
                 throw ContentError.unusable("unknown sign")
@@ -549,6 +571,11 @@ nonisolated extension ContentItem {
             try c.encode("fractionOf", forKey: .type)
             try c.encode(x.fraction.text, forKey: .fraction)
             try c.encode(x.whole, forKey: .of)
+        case .areaModel(let x):
+            try c.encode("areaModel", forKey: .type)
+            try c.encode(x.a, forKey: .a)
+            try c.encode(x.b, forKey: .b)
+            try c.encode(x.prompt, forKey: .prompt)
         case .round(let x):
             try c.encode("round", forKey: .type)
             try c.encode("\(x.value)", forKey: .value)

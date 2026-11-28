@@ -240,6 +240,9 @@ nonisolated enum BlockRenderer {
                 + "<div class=\"ans\"><b>Answer</b><span class=\"abox\"></span></div></div>"
         case .round(let x):
             return "<div class=\"row\"><p>\(escape(x.prompt))</p><span class=\"abox\"></span></div>"
+        case .areaModel(let x):
+            return "<p>\(escape(x.prompt))</p><div class=\"visrow\">" + areaModelSVG(x, metrics: metrics)
+                + "<div class=\"ans\"><b>Total</b><span class=\"abox\"></span></div></div>"
         case .decimal(let x):
             guard let prompt = x.prompt else { return "" }     // without places it's in a row of sums
             return "<div class=\"row\"><p>\(escape(prompt))</p><span class=\"abox\"></span></div>"
@@ -314,6 +317,28 @@ nonisolated enum BlockRenderer {
             x += w
         }
         return svg(width: width, height: metrics.barModelHeight, parts.joined())
+    }
+
+    // The grid: place-value parts of a along the top, of b down the side, empty cells to fill in.
+    static func areaModelSVG(_ model: AreaModel, metrics: BlockMetrics) -> String {
+        let cellWidth = 78.0, cellHeight = metrics.areaCellHeight, side = 44.0, top = 18.0
+        let columns = model.columns, rows = model.rows
+        let width = side + Double(columns.count) * cellWidth + 2
+        let height = metrics.areaModelHeight(rows: rows.count)
+        var parts: [String] = []
+        for (index, value) in columns.enumerated() {
+            let x = side + (Double(index) + 0.5) * cellWidth
+            parts.append("<text x=\"\(x)\" y=\"12\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"700\">\(MathEngine.format(value))</text>")
+        }
+        for (index, value) in rows.enumerated() {
+            let y = top + (Double(index) + 0.5) * cellHeight + 4
+            parts.append("<text x=\"\(side - 8)\" y=\"\(y)\" text-anchor=\"end\" font-size=\"12\" font-weight=\"700\">\(MathEngine.format(value))</text>")
+            for column in columns.indices {
+                parts.append("<rect x=\"\(side + Double(column) * cellWidth)\" y=\"\(top + Double(index) * cellHeight)\" "
+                             + "width=\"\(cellWidth)\" height=\"\(cellHeight)\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/>")
+            }
+        }
+        return svg(width: width, height: height, parts.joined())
     }
 
     private static func svg(width: Double, height: Double, _ content: String) -> String {
