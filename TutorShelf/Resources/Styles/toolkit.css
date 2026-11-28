@@ -64,7 +64,15 @@
 .k-box.dashed { border-style: dashed; }
 .k-line { display: inline-block; width: var(--w, 90px); height: 1.1em; border-bottom: 1.2px solid var(--ink); vertical-align: -2px; }
 .k-blank { display: inline-block; width: var(--w, 34px); border-bottom: 1.2px solid var(--ink); height: 1em; vertical-align: -1px; margin: 0 2px; }
-.k-lines { height: calc(var(--n, 2) * var(--write-line)); background: repeating-linear-gradient(transparent 0 calc(var(--write-line) - 1px), var(--soft) calc(var(--write-line) - 1px) var(--write-line)); }
+/* Writing lines: solid white with a line at the bottom of each row. (No see-through colours:
+   the iPad's PDF maker prints those as solid black.) */
+.k-lines {
+  height: calc(var(--n, 2) * var(--write-line));
+  background-color: #FFFFFF;
+  background-image: linear-gradient(to bottom, #FFFFFF calc(100% - 1px), var(--soft) calc(100% - 1px));
+  background-size: 100% var(--write-line);
+  background-repeat: repeat-y;
+}
 .k-work, .k-draw {
   position: relative; height: var(--gh, 80px); border: 1.5px dashed color-mix(in srgb, var(--c) 55%, #FFFFFF); border-radius: var(--radius);
 }
@@ -110,7 +118,8 @@
 .k-icon { width: 18px; height: 18px; color: var(--c); vertical-align: middle; }
 
 /* Spaces that grow to fill the page: class "grow" plus style="--gh: 80px" (its smallest height) */
-.dz .grow { height: calc(var(--gh, 80px) + var(--grow, 0px)); }
+.dz .grow, .dz .k-work, .dz .k-draw { height: calc(var(--gh, 80px) + var(--grow, 0px)); }
+.dz .k-lines { height: calc(var(--n, 2) * var(--write-line) + var(--grow, 0px)); }
 
 /* Character heads (mascot-heads.json): centred in their circles */
 .cv-char { align-items: center; }

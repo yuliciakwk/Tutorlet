@@ -698,10 +698,12 @@ nonisolated enum Paginator {
         var spare = metrics.contentHeight - metrics.bottomAir - page.usedHeight
         var spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
 
-        // Too few questions to fill the page with normal gaps: rather than huge gaps, the gaps
-        // stay comfortable and the rest becomes a "Working space" box at the bottom.
+        // Too few questions to fill a MATH page with normal gaps: rather than huge gaps, the gaps
+        // stay comfortable and the rest becomes a "Working space" box at the bottom. Only where
+        // there's something to work out (sums); never on designed or reading pages, where the
+        // part's own writing lines and boxes take the room instead.
         let hasQuestions = page.blocks.contains {
-            switch $0.kind { case .question, .sums, .workSums, .designed: return true; default: return false }
+            switch $0.kind { case .sums, .workSums: return true; default: return false }
         }
         if hasQuestions, spare > max(spots, 1) * metrics.comfortableGap {
             let at = page.blocks.lastIndex { if case .scoreStrip = $0.kind { return true } else { return false } }

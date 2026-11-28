@@ -53,8 +53,13 @@ nonisolated struct DesignedBlock: Codable, Equatable {
         let html = DesignSanitizer.clean(try c.decode(String.self, forKey: .html))
         var grow = (try? c.decode(Int.self, forKey: .grow)) ?? 0
         if let flag = try? c.decode(Bool.self, forKey: .grow) { grow = flag ? 1 : 0 }
-        if grow == 0 && html.contains("grow") && html.range(of: #"class="[^"]*\bgrow\b"#, options: .regularExpression) != nil {
-            grow = 1
+        // Not marked? Count the spaces that can grow: writing lines, work and drawing areas, and
+        // anything with class "grow". Each gets an equal share, so the block never grows more
+        // than the app planned, whether they sit side by side or one under another.
+        if grow == 0 {
+            let pattern = #"class="[^"]*\b(grow|k-lines|k-work|k-draw)\b"#
+            grow = (try? NSRegularExpression(pattern: pattern))?
+                .numberOfMatches(in: html, range: NSRange(html.startIndex..., in: html)) ?? 0
         }
         self.init(html: html, grow: max(0, min(grow, 4)), keep: (try? c.decode(Bool.self, forKey: .keep)) ?? false)
     }
