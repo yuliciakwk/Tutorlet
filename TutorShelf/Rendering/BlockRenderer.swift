@@ -79,7 +79,7 @@ nonisolated enum BlockRenderer {
     // Blocks with fixed heights (name and date, sums, score strip…) return nil.
     static func measureKey(_ kind: PageBlock.Kind, metrics: BlockMetrics) -> String? {
         switch kind {
-        case .header, .lesson, .sectionBar, .tip, .keyHeader:
+        case .header, .lesson, .sectionBar, .tip, .keyHeader, .keyNote:
             return html(for: kind, metrics: metrics)
         case .question(_, let item):
             return html(for: .question(number: 0, item: item), metrics: metrics)
@@ -164,13 +164,18 @@ nonisolated enum BlockRenderer {
         case .tip(let tip):
             return "<div class=\"tip\"><b>Tip:</b> \(escape(tip.text))</div>"
 
-        case .bingo(let squares):
-            let cells = squares.map { square in
-                square == "FREE"
+        case .bingo(let board):
+            let cells = board.squares.map { square in
+                square == BingoBuilder.free
                     ? "<div class=\"bcell free\"><svg class=\"icon\"><use href=\"#star\"/></svg>FREE</div>"
                     : "<div class=\"bcell\">\(escape(square))</div>"
             }.joined()
-            return "<div class=\"bingo\">\(cells)</div>"
+            // Squares get a little narrower and the text smaller as the board grows.
+            let width = [3: 100, 4: 96, 5: 90][board.size] ?? 90
+            return "<div class=\"bingo b\(board.size)\" style=\"grid-template-columns:repeat(\(board.size),\(width)px)\">\(cells)</div>"
+
+        case .keyNote(let note):
+            return "<p class=\"knote\">\(escape(note))</p>"
 
         case .certificate(let title, let packTitle, let tutor):
             return """

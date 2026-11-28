@@ -43,7 +43,7 @@ nonisolated struct BlockMetrics: Equatable {
     var numberLineHeight = 44.0       // the drawn number line
     var tenFrameHeight = 54.0         // a 2 × 5 frame of 26pt squares
     var barModelHeight = 62.0         // two rows of bars
-    var bingoCell = 44.0              // bingo board: 3 × 3 squares this tall
+    var bingoCell = 44.0              // bingo board: each square this tall (3 × 3 to 5 × 5)
 
     // Filling empty space (see Paginator.fill)
     var maxWorkGrowth = 100.0         // a work box can get this much taller
@@ -126,14 +126,16 @@ nonisolated struct BlockMetrics: Equatable {
             return 16 + text("Tip: " + tip.text, width: contentWidth - 3 - 20)
         case .scoreStrip:
             return scoreStripHeight
-        case .bingo:
-            return 3 * bingoCell
+        case .bingo(let board):
+            return Double(board.size) * bingoCell
         case .certificate:
             return contentHeight
         case .keyHeader:
             return height(of: .header(title: "Answer key", minutes: 0))
         case .keyRow(let answers):
             return answers.map(keyCellHeight).max() ?? lineHeight
+        case .keyNote(let note):
+            return Double(lines(note, width: contentWidth, size: smallSize)) * smallLine
         }
     }
 
@@ -241,10 +243,11 @@ nonisolated struct PageBlock: Equatable {
         case question(number: Int, item: ContentItem)
         case tip(TipBox)
         case scoreStrip(questions: Int)
-        case bingo([String])                           // 3 × 3 board, FREE in the middle
+        case bingo(BingoBoard)                         // 3 × 3 to 5 × 5, real answers and decoys
         case certificate(title: String, packTitle: String, tutor: String)   // a page of its own
         case keyHeader(packTitle: String)              // first answer-key page
         case keyRow([KeyAnswer])                       // answers side by side (keyColumns)
+        case keyNote(String)                           // a line under a part's answers, like the bingo decoys
     }
 
     var kind: Kind
@@ -407,10 +410,19 @@ nonisolated enum Paginator {
             for start in stride(from: 0, to: answers.count, by: perRow) {
                 blocks.append(PageBlock(.keyRow(Array(answers[start..<min(start + perRow, answers.count)])), metrics: metrics))
             }
+            if let note = bingoNote(for: part) {
+                blocks.append(PageBlock(.keyNote(note), metrics: metrics))
+            }
         }
         var pages = paginate(blocks, partTitle: "Answer key", metrics: metrics)
         for index in pages.indices { pages[index].isAnswerKey = true }
         return pages
+    }
+
+    // Tells the tutor which bingo squares are decoys.
+    static func bingoNote(for part: PartContent) -> String? {
+        guard part.bingo, let board = BingoBuilder.board(for: part), !board.decoys.isEmpty else { return nil }
+        return "Bingo decoys (wrong answers on the board): " + board.decoys.joined(separator: " · ")
     }
 
     // Every numbered question's answer, numbered exactly as on the pages (bodyBlocks).
@@ -442,8 +454,7 @@ nonisolated enum Paginator {
         }
         blocks += body.blocks
         if part.bingo, let board = BingoBuilder.board(for: part) {
-            blocks.append(PageBlock(.sectionBar(heading: "Bingo!",
-                                                instructions: "Cross out each answer on the board as you find it. Three in a row wins."),
+            blocks.append(PageBlock(.sectionBar(heading: "Bingo!", instructions: BingoBuilder.instructions(for: board)),
                                     metrics: metrics))
             blocks.append(PageBlock(.bingo(board), metrics: metrics))
         }

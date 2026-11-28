@@ -39,7 +39,8 @@ final class BlockMeasurer: NSObject, WKNavigationDelegate {
         // The answer key's own heading and part headings.
         let keyHeadings = [PageBlock.Kind.keyHeader(packTitle: packTitle)]
             + parts.enumerated().map { PageBlock.Kind.sectionBar(heading: "\(partLabel) \($0.offset + 1) · \($0.element.title)", instructions: nil) }
-        for kind in keyHeadings {
+        let keyNotes = parts.compactMap { Paginator.bingoNote(for: $0) }.map { PageBlock.Kind.keyNote($0) }
+        for kind in keyHeadings + keyNotes {
             if let key = BlockRenderer.measureKey(kind, metrics: metrics), seen.insert(key).inserted {
                 keys.append(key)
             }
