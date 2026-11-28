@@ -12,13 +12,24 @@ enum EngineV2Debug {
         guard let part = PartContent.sample else {
             throw ContentError.unusable("the sample part didn't decode")
         }
-        // Two parts, the second twice as long, so the check covers page breaks,
-        // "continued" pages, a new part starting on a new page, and a bingo board.
-        var bossLevel = part
-        bossLevel.title = "Boss Level"
-        bossLevel.sections += part.sections
-        bossLevel.bingo = true          // shows a bingo board, with decoys, and its line in the key
-        return try await pdf(parts: [part, bossLevel], title: "Engine v2 sample",
+        // Two parts: the sample (it runs onto a second page, so page breaks are covered) and a
+        // short practice part with a bingo board, like a real 10-minute part.
+        let practice: [(Int, MathOp, Int)] = [
+            (-3, .add, 8), (-7, .add, 2), (4, .subtract, 13), (-6, .subtract, 4),
+            (-2, .multiply, 7), (-3, .multiply, -6), (24, .divide, -4), (-36, .divide, -9),
+            (15, .add, -22), (-8, .multiply, 3), (-12, .add, 33), (-9, .multiply, -4),
+        ]
+        let signBingo = PartContent(
+            title: "Sign Bingo",
+            minutes: 10,
+            sections: [ContentSection(
+                heading: "Practice round",
+                instructions: "Work out each one, then find your answers on the board.",
+                items: practice.map { .arithmetic(Arithmetic(op: $0.1, a: $0.0, b: $0.2)) }
+            )],
+            bingo: true
+        )
+        return try await pdf(parts: [part, signBingo], title: "Engine v2 sample",
                              certificate: "Negative Numbers Champion")
     }
 
