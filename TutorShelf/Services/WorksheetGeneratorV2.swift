@@ -1,0 +1,106 @@
+import Foundation
+
+// Engine v2: Claude writes each part's content as short JSON (all parts at the same time),
+// then the app computes, lays out, draws and prints it. Turned on by the "New engine (beta)"
+// switch on the plan screen; v1 (WorksheetGenerator) stays the default.
+
+// The finished v2 pack, saved with the worksheet so it can be rebuilt later.
+struct GeneratedPackV2: Codable {
+    var engine = 2
+    var plan: PackPlan
+    var parts: [PartContent]
+}
+
+@MainActor
+enum WorksheetGeneratorV2 {
+
+    static func write(plan: PackPlan, student: Student, lesson: Lesson,
+                      progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data) {
+        let packStarted = ContinuousClock.now
+        let system = try WorksheetGenerator.resource("content-prompt", "txt")
+        let context = try request(student: student, lesson: lesson, plan: plan)
+
+        // 1. Content: one request per part, all at the same time.
+        let total = plan.parts.count
+        var written: [Int: PartContent] = [:]
+        progress("Writing the questions… 0 of \(total) done")
+        try await withThrowingTaskGroup(of: (Int, PartContent).self) { group in
+            for index in plan.parts.indices {
+                group.addTask {
+                    (index, try await content(part: index, plan: plan, system: system, context: context))
+                }
+            }
+            for try await (index, part) in group {
+                written[index] = part
+                progress("Writing the questions… \(written.count) of \(total) done")
+            }
+        }
+        let parts = plan.parts.indices.compactMap { written[$0] }
+        #if DEBUG
+        print("⏱ v2 content: \(Stopwatch.seconds(since: packStarted))")
+        #endif
+
+        // 2–4. Compute, lay out, draw. MathEngine already checked every arithmetic item while
+        // decoding; the answers go into the answer key in M4.
+        progress("Laying out the pages…")
+        let layoutStarted = ContinuousClock.now
+        let layout = Paginator.layout(parts: parts)
+        let html = BlockRenderer.document(for: layout, title: plan.title, css: try BlockRenderer.stylesheet())
+
+        // 5. PDF, with the safety net for any estimate that was off.
+        let renderer = WorksheetRenderer()
+        try await renderer.load(html: html)
+        #if DEBUG
+        let overflowing = try await renderer.overflowingPages()
+        print(overflowing.isEmpty ? "✅ v2: every page fits"
+                                  : "⚠️ v2: pages \(overflowing.map { $0 + 1 }) ran long and were shrunk")
+        if layout.skippedItems > 0 {
+            print("v2: \(layout.skippedItems) number lines, ten-frames or bar models left out until M5")
+        }
+        #endif
+        try await renderer.shrinkOverflowingPages(below: layout.pages.count)
+        progress("Making the PDF…")
+        let pdf = try await renderer.makePDF(pageCount: layout.pages.count)
+
+        #if DEBUG
+        print("⏱ v2 layout and PDF: \(Stopwatch.seconds(since: layoutStarted))")
+        print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
+        #endif
+        return (GeneratedPackV2(plan: plan, parts: parts), pdf)
+    }
+
+    // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.
+    static func content(part index: Int, plan: PackPlan, system: String, context: String) async throws -> PartContent {
+        let planned = plan.parts[index]
+        let prompt = """
+        WRITE PART \(index + 1) OF \(plan.parts.count)
+        Title: \(planned.title)
+        Minutes: \(planned.minutes ?? 10)
+        What it covers: \(planned.summary ?? "see the plan")
+
+        \(context)
+        """
+        let label = "v2 part \(index + 1)"
+
+        for attempt in 1...2 {
+            let reply = try await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 4000, timeout: 90,
+                                                   label: attempt == 1 ? label : "\(label) retry")
+            if var part = try? WorksheetGenerator.decode(PartContent.self, from: reply, step: label),
+               part.sections.contains(where: { !$0.items.isEmpty }) {
+                // The approved plan decides titles and minutes, whatever the reply says.
+                part.title = planned.title
+                part.minutes = planned.minutes ?? part.minutes
+                return part
+            }
+        }
+        throw GeneratorError.unreadableReply("questions for part \(index + 1)")
+    }
+
+    // The same student and lesson details v1 sends (with the name already removed),
+    // minus v1's HTML class lists, which v2 doesn't need. Then the whole plan.
+    static func request(student: Student, lesson: Lesson, plan: PackPlan) throws -> String {
+        let full = try WorksheetGenerator.request(student: student, lesson: lesson)
+        let details = full.range(of: "STUDENT (no name is shared)").map { String(full[$0.lowerBound...]) } ?? full
+        return details + "\n\nTHE WHOLE PLAN (write only your part):\n" + WorksheetGenerator.json(plan)
+    }
+}
