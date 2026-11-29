@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \Student.name) private var students: [Student]
     @State private var showingAdd = false
+    @State private var showingDevTools = false
     @State private var selected: Student?
     @Query(filter: #Predicate<Lesson> { $0.isPlanned }, sort: \Lesson.date)
     private var planned: [Lesson]
@@ -109,25 +110,20 @@ struct ContentView: View {
             Button("Add", systemImage: "plus") {
                 showingAdd = true
             }
-            Button("Sample", systemImage: "wand.and.stars") {
-                let student = Student(name: "Sample Student", grade: "2",
-                                      subjects: "English",
-                                      strengths: "Math, quick thinker",
-                                      focusAreas: "Reading stamina",
-                                      interests: "Games, ninjas",
-                                      learningStyle: "Competitive, short focus")
-                let track = Track(name: "English", kind: "Curriculum")
-                context.insert(student)
-                student.tracks.append(track)
-                let titles = ["Capital letters", "Sentence building", "Describing words", "Short stories"]
-                for (index, title) in titles.enumerated() {
-                    track.topics.append(Topic(title: title, order: index))
-                }
+            #if DEBUG
+            Button("Developer tools", systemImage: "wrench.and.screwdriver") {
+                showingDevTools = true
             }
+            #endif
         }
         .sheet(isPresented: $showingAdd) {
             AddStudentView()
         }
+        #if DEBUG
+        .sheet(isPresented: $showingDevTools) {
+            DeveloperToolsView()
+        }
+        #endif
         .sheet(item: $noteLesson) { lesson in
             NavigationStack {
                 EditLessonView(lesson: lesson)
