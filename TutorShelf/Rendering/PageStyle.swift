@@ -23,6 +23,7 @@ nonisolated struct PageStyle: Equatable {
     var tipLabel = "Tip"
     var lessonLabel = "Quick lesson"
     var scoreLabel = "How did it go?"
+    var certificateSubtitle = "of awesomeness"   // Secondary: "of achievement"
     var scratchLabel = "Working space"     // the last-resort box: "Notes" on non-math packs
 
     // Game and cozy pages open each part with a full-width band, like the v1 designs.

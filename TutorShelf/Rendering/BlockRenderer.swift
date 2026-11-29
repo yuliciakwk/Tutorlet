@@ -546,7 +546,7 @@ nonisolated enum BlockRenderer {
                 : "<div class=\"medal star\"><svg viewBox=\"0 0 24 24\">\(star)</svg></div><h2>\(escape(title))</h2>")
         let five = String(repeating: "<svg viewBox=\"0 0 24 24\">\(star)</svg>", count: 5)
         return "<div class=\"cert2\">" + twinkles
-            + "<h1>Certificate</h1><small>of awesomeness</small>" + medal
+            + "<h1>Certificate</h1><small>\(escape(metrics.style.certificateSubtitle))</small>" + medal
             + "<p class=\"to\">This certificate proudly belongs to</p><div class=\"name\"></div>"
             + "<p class=\"for\">for finishing <b>\(escape(packTitle))</b></p>"
             + "<div class=\"stars\">\(five)</div>"

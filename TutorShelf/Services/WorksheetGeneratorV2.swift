@@ -80,7 +80,7 @@ enum WorksheetGeneratorV2 {
         // item while decoding; the answers go into the answer key in M4.
         progress("Laying out the pages…")
         let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title,
-                                                       certificate: plan.certificate,
+                                                       certificate: certificate(for: plan, student: student),
                                                        cover: cover(for: plan, level: student.level, gradeLine: gradeLine(student: student, lesson: lesson)),
                                                        metrics: packMetrics)
 
@@ -172,6 +172,17 @@ enum WorksheetGeneratorV2 {
         try? JSONEncoder().encode(pack).write(to: lastPackURL)
     }
     #endif
+
+    // The certificate page. Secondary students only get one when the tutor turns it on in their
+    // worksheet style (Edit, Ending: Certificate); everyone else follows the plan.
+    static func certificate(for plan: PackPlan, student: Student) -> String? {
+        guard let title = plan.certificate, !title.isEmpty else { return nil }
+        if student.level == "Secondary" {
+            guard let brief = student.designBrief, brief.editedByTutor == true,
+                  brief.endings.contains("certificate") else { return nil }
+        }
+        return title
+    }
 
     // MARK: - Style note
 
@@ -305,7 +316,7 @@ enum WorksheetGeneratorV2 {
             }
         }
         progress("Laying out the pages…")
-        let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title, certificate: plan.certificate,
+        let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title, certificate: certificate(for: plan, student: student),
                                                        cover: cover(for: plan, level: student.level,
                                                                     gradeLine: gradeLine(student: student, lesson: lesson)),
                                                        metrics: packMetrics)
@@ -496,6 +507,7 @@ enum WorksheetGeneratorV2 {
         metrics.style.timed = (plan.timed ?? false) && !studentNeeds.anxious
         metrics.style.scratchLabel = student.subjects.lowercased().contains("math") ? "Working space" : "Notes"
         metrics.style.showScore = !studentNeeds.anxious
+        if student.level == "Secondary" { metrics.style.certificateSubtitle = "of achievement" }
         return metrics
     }
 
