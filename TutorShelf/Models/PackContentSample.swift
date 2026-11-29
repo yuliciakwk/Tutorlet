@@ -188,6 +188,12 @@ nonisolated enum EngineV2Check {
                                       && short?.designed?.last?.html == #"<span class="k-num">2</span>"#
                                       && short?.answers?.map(\.answer) == ["a", "c"],
                                   detail: "\(short?.designed?.map(\.html) ?? [])"))
+        // A word problem whose number never appears on the page gets flagged in the answer key.
+        let text = Paginator.pageText([DesignedBlock(html: "<p>Mole shares his berries on 4 plates.</p>")])
+        let gone = Paginator.missingNumbers(check: "14 ÷ 4", pageText: text)
+        let fine = Paginator.missingNumbers(check: "1,250 × 2", pageText: Paginator.pageText([DesignedBlock(html: "<b>1,250</b> coins")]))
+        checks.append(EngineCheck(name: "Missing numbers in a question are flagged",
+                                  passed: gone == ["14"] && fine.isEmpty, detail: "\(gone) \(fine)"))
         // A designed part cut off mid-reply keeps its whole blocks.
         let cut = JSONRepair.closeTruncated(#"{"title":"T","blocks":[{"html":"<p>a</p>"},{"html":"<p>b"#)
         checks.append(EngineCheck(name: "Cut-off reply keeps whole blocks",

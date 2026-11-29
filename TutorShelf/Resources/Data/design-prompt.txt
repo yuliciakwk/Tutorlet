@@ -66,7 +66,7 @@ Why it works: calm and serious; real exam-style questions with marks; a data tab
    - Feedback: "too easy" starts harder; "too hard" gives smaller steps and hints; more of what they loved, none of what they didn't.
 7. The PACK STYLE NOTE in the request is shared by every part: follow its voice, theme thread, section-bar pattern and colours so the parts feel like one pack.
 8. Teach at the student's BC grade and follow the challenge level (Building up / On level / Stretch). Stay on this part's summary; don't repeat other parts.
-9. Be correct: work every answer out first; one clear answer per question; clean numbers in word problems.
+9. Be correct: work every answer out first; one clear answer per question; clean numbers in word problems. Every question states every number the student needs ("Mole has 14 berries…"); the app checks that each number in your "check" appears on the page.
 10. If the brief's reward includes "boss" and this is the last part, end with a BOSS question, the hardest of the pack. Bingo only when the request says "Bingo: allowed".
 11. No emoji, no student names, no scripts or images. Canadian names, places and money.
 

@@ -575,12 +575,43 @@ nonisolated enum Paginator {
     }
 
     // Every numbered question's answer, numbered exactly as on the pages (bodyBlocks).
+    // The words and numbers a student sees on a designed part (tags removed, "1,250" → "1250").
+    static func pageText(_ blocks: [DesignedBlock]) -> String {
+        blocks.map(\.html).joined(separator: " ")
+            .replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"(\d),(\d{3})"#, with: "$1$2", options: .regularExpression)
+    }
+
+    // Numbers in a check calculation that appear nowhere on the page. Everyday constants (2 for
+    // doubling, 7 days, 12 months, 60 minutes, 100 cents…) and decimals under 1 are allowed.
+    static func missingNumbers(check: String?, pageText: String) -> [String] {
+        guard let raw = check, let regex = try? NSRegularExpression(pattern: #"\d+(\.\d+)?"#) else { return [] }
+        let check = raw.replacingOccurrences(of: #"(\d),(\d{3})"#, with: "$1$2", options: .regularExpression)
+        let constants: Set<Double> = [0, 1, 2, 7, 10, 12, 24, 60, 100, 365, 1000]
+        var missing: [String] = []
+        for match in regex.matches(in: check, range: NSRange(check.startIndex..., in: check)) {
+            guard let range = Range(match.range, in: check) else { continue }
+            let number = String(check[range])
+            guard let value = Double(number), value >= 1, !constants.contains(value), !missing.contains(number) else { continue }
+            let pattern = #"(?<![\d.])"# + NSRegularExpression.escapedPattern(for: number) + #"(?![\d])"#
+            if pageText.range(of: pattern, options: .regularExpression) == nil { missing.append(number) }
+        }
+        return missing
+    }
+
     static func keyAnswers(for part: PartContent) -> [KeyAnswer] {
         if part.isDesigned {
+            let pageText = Self.pageText(part.designed ?? [])
             return (part.answers ?? []).sorted { $0.n < $1.n }.map { item in
                 var answer = item.answer.isEmpty ? answersVary : item.answer
                 if let computed = MathEngine.checkFailure(answer: item.answer, check: item.check) {
                     answer += " ⚠ check: the app got \(computed)"
+                }
+                // A number the calculation needs that the student never sees ("shares his berries"
+                // without saying how many): the question can't be answered.
+                let missing = missingNumbers(check: item.check, pageText: pageText)
+                if !missing.isEmpty {
+                    answer += " ⚠ the page never gives \(missing.joined(separator: ", "))"
                 }
                 return KeyAnswer(number: item.n, answer: answer)
             }
