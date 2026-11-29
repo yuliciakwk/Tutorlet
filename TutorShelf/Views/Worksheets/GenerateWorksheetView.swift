@@ -19,6 +19,7 @@ struct GenerateWorksheetView: View {
     @State private var packV2: GeneratedPackV2?
     @State private var tutorPDF: Data?             // engine v2: the pages plus the answer key
     @State private var showingTutorCopy = false
+    @State private var showingFix = false
     @AppStorage("useEngineV2") private var useEngineV2 = false
     @AppStorage("useDesignedPages") private var useDesignedPages = false
 
@@ -30,7 +31,9 @@ struct GenerateWorksheetView: View {
                 switch stage {
                 case .planning: waiting(status.isEmpty ? "Planning the lesson…" : status, hint: "Usually 10–20 seconds")
                 case .plan: planCard
-                case .writing: waiting(status, hint: useEngineV2
+                case .writing: waiting(status, hint: useEngineV2 && useDesignedPages
+                                       ? "Usually 2–3 minutes: each part is designed for this student, all at the same time."
+                                       : useEngineV2
                                        ? "Usually 30–40 seconds. Each part is written at the same time."
                                        : "Usually about a minute. Each part is written at the same time.")
                 case .preview: previewScreen
@@ -231,12 +234,51 @@ struct GenerateWorksheetView: View {
                     .buttonStyle(SecondaryButtonStyle())
                 }
             }
+            if packV2 != nil {
+                Button {
+                    showingFix = true
+                } label: {
+                    Label("Fix something", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
             Button(action: save) {
                 Text("Save to lesson").frame(maxWidth: .infinity)
             }
             .buttonStyle(PrimaryButtonStyle())
         }
         .padding(20)
+        .sheet(isPresented: $showingFix) {
+            if let packV2 {
+                FixPackSheet(partTitles: packV2.parts.map(\.title),
+                             studentName: lesson.student?.name ?? "this student") { parts, note, remember in
+                    Task { await fixPages(parts, note: note, remember: remember) }
+                }
+            }
+        }
+    }
+
+    // Rewrites the chosen parts with the tutor's note, and can save the note for next time.
+    func fixPages(_ parts: Set<Int>, note: String, remember: Bool) async {
+        guard let student = lesson.student, let current = packV2 else { return }
+        if remember {
+            let line = "Worksheets: \(note)"
+            student.notes = student.notes.isEmpty ? line : student.notes + "\n" + line
+        }
+        stage = .writing
+        status = "Rewriting…"
+        do {
+            let result = try await WorksheetGeneratorV2.fix(pack: current, parts: parts, note: note,
+                                                            student: student, lesson: lesson) { message in
+                status = message
+            }
+            packV2 = result.pack
+            pdf = result.pdf
+            tutorPDF = result.tutorPDF
+            stage = .preview
+        } catch {
+            fail(error) { await fixPages(parts, note: note, remember: false) }
+        }
     }
 
     var failedScreen: some View {

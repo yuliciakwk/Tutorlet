@@ -184,6 +184,64 @@ enum WorksheetGeneratorV2 {
         throw GeneratorError.unreadableReply("questions for part \(index + 1)")
     }
 
+    // MARK: - Quick fix
+
+    // Rewrites only the chosen parts with the tutor's note, all at the same time, then lays the
+    // pack out again. Parts keep the way they were written (designed or not).
+    static func fix(pack: GeneratedPackV2, parts chosen: Set<Int>, note: String, student: Student, lesson: Lesson,
+                    progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
+        let plan = pack.plan
+        let base = try request(student: student, lesson: lesson, plan: plan)
+        let context = base + """
+
+
+        THE TUTOR'S CHANGE FOR THIS REWRITE (follow it above everything else):
+        \(note)
+        The tutor saw the first version of this part and asked for this change. Keep the theme and style; fix what they asked.
+        """
+        var parts = pack.parts
+        let indices = chosen.filter { parts.indices.contains($0) }.sorted()
+        progress("Rewriting \(indices.count) part\(indices.count == 1 ? "" : "s")…")
+        try await withThrowingTaskGroup(of: (Int, PartContent).self) { group in
+            for index in indices {
+                let designed = parts[index].isDesigned
+                let system = try WorksheetGenerator.resource(designed ? "design-prompt" : "content-prompt", "txt")
+                group.addTask {
+                    (index, try await content(part: index, plan: plan, system: system, context: context, designed: designed))
+                }
+            }
+            for try await (index, part) in group {
+                parts[index] = part
+            }
+        }
+        let mathLesson = isMath(student: student, lesson: lesson)
+        parts = parts.map { part in
+            var part = part
+            if !mathLesson || part.isDesigned { part.bingo = false }
+            return part
+        }
+        var packMetrics = metrics(for: student, plan: plan)
+        packMetrics.style.scratchLabel = mathLesson ? "Working space" : "Notes"
+        if parts.contains(where: \.isDesigned) {
+            let system = try WorksheetGenerator.resource("design-prompt", "txt")
+            let rewritten = await topUp(indices.map { parts[$0] }, plan: plan, system: system, context: context,
+                                        metrics: packMetrics, progress: progress)
+            for (offset, index) in indices.enumerated() where offset < rewritten.count {
+                parts[index] = rewritten[offset]
+            }
+        }
+        progress("Laying out the pages…")
+        let (layout, pdf, tutorPDF) = try await render(parts: parts, title: plan.title, certificate: plan.certificate,
+                                                       cover: cover(for: plan, level: student.level,
+                                                                    gradeLine: gradeLine(student: student, lesson: lesson)),
+                                                       metrics: packMetrics)
+        let fixed = GeneratedPackV2(plan: plan, parts: layout.parts)
+        #if DEBUG
+        saveLastPack(fixed)
+        #endif
+        return (fixed, pdf, tutorPDF)
+    }
+
     // MARK: - Top-up for designed parts
 
     // Measures each designed part as laid out. A part whose last page is more than 30% empty
