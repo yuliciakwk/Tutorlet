@@ -16,12 +16,6 @@ struct StudentDetailView: View {
     @State private var tab: StudentTab = .lessons
     @State private var showingPlanLesson = false
 
-    var tailoredTo: String {
-        [student.learningStyle, student.interests]
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
-    }
-
     var body: some View {
         ScrollView {
             // pinnedViews keeps the tab bar stuck to the top while the tab's content scrolls under it.
@@ -73,9 +67,16 @@ struct StudentDetailView: View {
             Text("Grade \(student.grade) · \(student.subjects) · \(student.format)")
                 .font(.rounded(.subheadline, .medium))
                 .foregroundStyle(Theme.secondaryText)
-            if !tailoredTo.isEmpty {
-                Text("Tailored to: \(tailoredTo)")
-                    .font(.rounded(.footnote, .medium))
+            HStack(spacing: 8) {
+                StatTile(value: "\(student.pastLessons.count)", label: "lessons")
+                StatTile(value: "\(student.worksheets.count)", label: "packs")
+                StatTile(value: student.nextLessonDate?.formatted(.dateTime.weekday(.abbreviated)) ?? "–",
+                         label: student.nextLessonDate?.formatted(date: .omitted, time: .shortened) ?? "next lesson")
+            }
+            .padding(.top, 8)
+            if let mood = student.lastLessonMood {
+                Label("Last lesson: \(mood.text)", systemImage: mood.symbol)
+                    .font(.rounded(.footnote, .semibold))
                     .foregroundStyle(Theme.secondaryText)
                     .padding(.top, 4)
             }
@@ -97,6 +98,29 @@ struct StudentDetailView: View {
         .onTapGesture { withAnimation(.snappy) { tab = .about } }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Shows their About tab")
+    }
+}
+
+// One number on the name card: "12 lessons", "8 packs", "Tue 4:00 PM".
+struct StatTile: View {
+    let value: String
+    let label: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.rounded(.title3, .heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.rounded(.caption, .medium))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 

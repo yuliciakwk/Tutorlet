@@ -70,7 +70,13 @@ nonisolated enum Mascots {
                 return chosen
             }
         }
-        for text in [brief?.theme, plan.theme, interests].compactMap({ $0 }) {
+        return themed([brief?.theme, plan.theme, interests].compactMap { $0 }, likes: likes, older: older)
+    }
+
+    // The character from the themes and interests, in that order (no plan yet). Used by name(plan:)
+    // and by the About tab's worksheet recipe.
+    static func themed(_ texts: [String], likes: String, older: Bool) -> String? {
+        for text in texts {
             if let match = match(text, skipping: older && !wantsCute(likes) ? ["cute"] : []) {
                 if older && littleKid.contains(match) && !asked(for: match, in: likes) { continue }
                 return match
@@ -82,6 +88,13 @@ nonisolated enum Mascots {
             return "bunny"
         }
         return nil
+    }
+
+    // What the About tab shows for a student's packs before any plan exists.
+    static func preview(theme: String?, interests: String, likes: String, skin: String,
+                        level: String, playfulness: Int?) -> String? {
+        guard skin == "cozy" || skin == "game", level != "Secondary", (playfulness ?? 4) > 2 else { return nil }
+        return themed([theme, interests].compactMap { $0 }, likes: likes, older: level == "Intermediate")
     }
 
     // "Cats" in the interests counts as asking for the cat; "Animals" or "Cute things" doesn't.

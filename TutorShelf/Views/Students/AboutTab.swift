@@ -31,6 +31,7 @@ struct AboutTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            WorksheetRecipeCard(student: student)
             profileCard
             DesignBriefCard(student: student)
             reportLink
@@ -102,4 +103,51 @@ struct AboutTab: View {
         .background(Theme.background)
     }
     .modelContainer(container)
+}
+
+// "Maya's packs look like": the style, colours, character, visuals and focus her worksheets
+// will use, so the tutor can see the tailoring at a glance.
+struct WorksheetRecipeCard: View {
+    let student: Student
+
+    var firstName: String { student.name.split(separator: " ").first.map(String.init) ?? student.name }
+
+    var skin: String {
+        student.designBrief?.skin == "plain" ? "plain" : student.worksheetStyle.lowercased()
+    }
+
+    var character: String? {
+        let brief = student.designBrief
+        let likes = [student.interests, brief?.theme ?? "", student.notes].joined(separator: ". ")
+        guard let name = Mascots.preview(theme: brief?.theme, interests: student.interests, likes: likes, skin: skin,
+                                         level: student.level, playfulness: brief?.playfulness) else { return nil }
+        if skin == "cozy" && Mascots.animals.contains(name) { return "Animal friends, starting with the \(name)" }
+        return "The \(name) character"
+    }
+
+    var rows: [(symbol: String, text: String)] {
+        let brief = student.designBrief
+        let colours = student.favoriteColors.isEmpty ? "the style's own colours" : student.favoriteColors.lowercased()
+        var rows: [(symbol: String, text: String)] = [("paintpalette", "\(skin.capitalized) style · \(skin == "plain" ? "black and white" : colours)")]
+        if let character { rows.append(("pawprint", character)) }
+        if let visuals = brief?.visuals { rows.append(("photo", visuals.prefix(1).uppercased() + String(visuals.dropFirst()))) }
+        if let theme = brief?.theme, !theme.isEmpty, (brief?.playfulness ?? 4) > 2 { rows.append(("sparkles", "Theme: \(theme)")) }
+        let focus = student.mainFocus.isEmpty ? "Follows each lesson" : student.mainFocus
+        let level = student.workingLevels.isEmpty ? "" : " · \(student.workingLevels)"
+        rows.append(("target", focus + level))
+        return rows
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("\(firstName)'s packs look like")
+                .font(.rounded(.headline, .heavy))
+            ForEach(rows, id: \.text) { row in
+                Label(row.text, systemImage: row.symbol)
+                    .font(.rounded(.subheadline, .semibold))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(Theme.color(for: student))
+    }
 }

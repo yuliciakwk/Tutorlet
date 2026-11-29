@@ -103,6 +103,31 @@ extension Student {
     // What the challenge level means, written for the AI prompts.
     // What the last few lessons say about difficulty, for the worksheet prompts: lessons rated
     // Easy (or packs marked Too easy) push the next pack up a step; Struggled / Too hard ease it.
+    // The name card's stats and mood line.
+    var pastLessons: [Lesson] { lessons.filter { !$0.isPlanned && $0.date <= Date() }.sorted { $0.date > $1.date } }
+
+    // The next planned lesson, or the next one from the regular weekday and time.
+    var nextLessonDate: Date? {
+        if let planned = lessons.filter({ $0.date > Date() }).map(\.date).min() { return planned }
+        guard (1...7).contains(lessonWeekday) else { return nil }
+        let time = Calendar.current.dateComponents([.hour, .minute], from: lessonTime)
+        var match = DateComponents()
+        match.weekday = lessonWeekday; match.hour = time.hour; match.minute = time.minute
+        return Calendar.current.nextDate(after: Date(), matching: match, matchingPolicy: .nextTime)
+    }
+
+    // "Felt easy · pack just right", from the last lesson's rating and pack feedback.
+    var lastLessonMood: (text: String, symbol: String)? {
+        guard let last = pastLessons.first else { return nil }
+        let feel: (String, String) = switch last.rating {
+        case "Easy": ("Felt easy", "face.smiling")
+        case "Struggled": ("Found it hard", "cloud.rain")
+        default: ("Went okay", "hand.thumbsup")
+        }
+        let pack = last.packDifficulty.isEmpty ? "" : " · pack \(last.packDifficulty.lowercased())"
+        return (feel.0 + pack, feel.1)
+    }
+
     var difficultySignal: String {
         let recent = lessons.filter { !$0.isPlanned }.sorted { $0.date > $1.date }.prefix(3)
         guard !recent.isEmpty else { return "no lessons yet: use the grade, working levels and challenge setting" }
