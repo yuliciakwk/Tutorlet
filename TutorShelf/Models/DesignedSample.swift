@@ -72,7 +72,7 @@ let designedSampleJSON = #"""
 }
 """#
 
-extension PartContent {
+nonisolated extension PartContent {
     static var designedSample: PartContent? {
         try? JSONDecoder().decode(PartContent.self, from: Data(designedSampleJSON.utf8))
     }
