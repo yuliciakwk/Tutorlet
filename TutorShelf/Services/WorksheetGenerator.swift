@@ -30,18 +30,30 @@ extension PackPlan {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         title = try c.decode(String.self, forKey: .title)
         parts = try c.decode([GeneratedPart].self, forKey: .parts)
-        subtitle = try? c.decodeIfPresent(String.self, forKey: .subtitle)
-        theme = try? c.decodeIfPresent(String.self, forKey: .theme)
-        defaultTheme = try? c.decodeIfPresent(Bool.self, forKey: .defaultTheme)
-        partLabel = try? c.decodeIfPresent(String.self, forKey: .partLabel)
-        timed = try? c.decodeIfPresent(Bool.self, forKey: .timed)
-        reward = try? c.decodeIfPresent(String.self, forKey: .reward)
-        certificate = try? c.decodeIfPresent(String.self, forKey: .certificate)
-        palette = try? c.decodeIfPresent([String: String].self, forKey: .palette)
-        buildingOn = try? c.decodeIfPresent(String.self, forKey: .buildingOn)
-        mascot = try? c.decodeIfPresent(String.self, forKey: .mascot)
-        coverWords = try? c.decodeIfPresent(CoverWords.self, forKey: .coverWords)
-        check = try? c.decodeIfPresent(String.self, forKey: .check)
+        // Reads one optional field; if it's there but written oddly, skips it and says so in
+        // the Xcode console, so a less tailored pack is never a mystery.
+        func soft<T: Decodable>(_ type: T.Type, _ key: CodingKeys) -> T? {
+            do {
+                return try c.decodeIfPresent(T.self, forKey: key)
+            } catch {
+                #if DEBUG
+                print("⚠️ plan: skipped \(key.stringValue) (written in an unexpected way)")
+                #endif
+                return nil
+            }
+        }
+        subtitle = soft(String.self, .subtitle)
+        theme = soft(String.self, .theme)
+        defaultTheme = soft(Bool.self, .defaultTheme)
+        partLabel = soft(String.self, .partLabel)
+        timed = soft(Bool.self, .timed)
+        reward = soft(String.self, .reward)
+        certificate = soft(String.self, .certificate)
+        palette = soft([String: String].self, .palette)
+        buildingOn = soft(String.self, .buildingOn)
+        mascot = soft(String.self, .mascot)
+        coverWords = soft(CoverWords.self, .coverWords)
+        check = soft(String.self, .check)
     }
 }
 
