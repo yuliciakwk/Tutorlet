@@ -22,6 +22,7 @@ class Student {
     var worksheetStyle: String = "Classic"
     var mainFocus: String = ""               // the skills most questions go to, e.g. "Grammar, Writing"
     var workingLevels: String = ""           // where they really are, e.g. "Reading: Grade 3 · Phonics: secure"
+    var favoriteColors: String = ""          // e.g. "Pink, Purple": the pack's colours come from these
     var designBriefData: Data? = nil         // a DesignBrief saved as JSON
     var briefUpdatedOn: Date? = nil
     

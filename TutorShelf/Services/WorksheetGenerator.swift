@@ -362,6 +362,7 @@ enum WorksheetGenerator {
             ? "allowed (a math lesson for a Primary student)"
             : "NOT allowed (bingo is only for math lessons with Primary K–3 students). Never plan or design a bingo activity; if the design brief's ending includes bingo, use another ending instead (a BOSS round or a certificate).")
         Interests: \(student.interests)
+        Favourite colours: \(student.favoriteColors.isEmpty ? "not set" : student.favoriteColors + " (the app colours the pages with these; pick a palette in these colours)")
         Learning style: \(student.learningStyle)
         Notes: \(student.notes)
 

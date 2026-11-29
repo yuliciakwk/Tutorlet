@@ -412,7 +412,8 @@ enum WorksheetGeneratorV2 {
         metrics.style = PageStyle.make(skin: skin, planPalette: plan.palette,
                                        colorLevel: brief?.colorLevel ?? "balanced",
                                        icons: brief?.iconStyle ?? "stars",
-                                       partLabel: plan.partLabel ?? "Part")
+                                       partLabel: plan.partLabel ?? "Part",
+                                       favorites: student.favoriteColors)
         // What the student likes, wherever the tutor wrote it: interests, the brief's theme, notes.
         let likes = [student.interests, brief?.theme ?? "", student.notes].joined(separator: ". ")
         let mascotName = Mascots.name(plan: plan, brief: brief, interests: student.interests, likes: likes,
