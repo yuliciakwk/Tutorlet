@@ -106,6 +106,12 @@ extension Student {
     // The name card's stats and mood line.
     var pastLessons: [Lesson] { lessons.filter { $0.isTaught && $0.date <= Date() }.sorted { $0.date > $1.date } }
 
+    // Planned lessons from before today that nobody ticked done, moved or cancelled.
+    var lessonsToConfirm: [Lesson] {
+        let today = Calendar.current.startOfDay(for: Date())
+        return lessons.filter { $0.isUpcoming && $0.date < today }.sorted { $0.date > $1.date }
+    }
+
     // The next planned lesson, or the next one from the regular weekday and time.
     var nextLessonDate: Date? {
         if let planned = lessons.filter({ $0.isUpcoming && $0.date > Date() }).map(\.date).min() { return planned }

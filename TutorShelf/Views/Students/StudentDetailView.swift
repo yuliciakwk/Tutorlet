@@ -15,6 +15,7 @@ struct StudentDetailView: View {
     let student: Student
     @State private var tab: StudentTab = .lessons
     @State private var showingPlanLesson = false
+    @State private var showingPastLessons = false
 
     var body: some View {
         ScrollView {
@@ -47,6 +48,9 @@ struct StudentDetailView: View {
         .sheet(isPresented: $showingPlanLesson) {
             PlanLessonView(student: student)
         }
+        .sheet(isPresented: $showingPastLessons) {
+            PastLessonsSheet(student: student)
+        }
     }
 
     // Only the chosen tab is built, so each tab can keep its own sheets and file pickers.
@@ -67,6 +71,23 @@ struct StudentDetailView: View {
             Text("Grade \(student.grade) · \(student.subjects) · \(student.format)")
                 .font(.rounded(.subheadline, .medium))
                 .foregroundStyle(Theme.secondaryText)
+            if !student.lessonsToConfirm.isEmpty {
+                Button {
+                    showingPastLessons = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath")
+                        Text(student.lessonsToConfirm.count == 1 ? "1 past lesson to confirm"
+                                                                 : "\(student.lessonsToConfirm.count) past lessons to confirm")
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .font(.rounded(.footnote, .bold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             HStack(spacing: 8) {
                 StatTile(value: "\(student.pastLessons.count)", label: "lessons")
                 StatTile(value: "\(student.worksheets.count)", label: "packs")

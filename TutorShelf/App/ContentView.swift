@@ -44,14 +44,6 @@ struct ContentView: View {
         planned.filter { $0.completedOn != nil }
     }
 
-    // Today's lessons still to tick, and earlier ones nobody ticked.
-    var todayLessons: [Lesson] {
-        planned.filter { $0.completedOn == nil && Calendar.current.isDateInToday($0.date) }
-    }
-
-    var toConfirm: [Lesson] {
-        planned.filter { $0.completedOn == nil && $0.date < Calendar.current.startOfDay(for: Date()) }
-    }
 
     var needsNote: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -88,9 +80,6 @@ struct ContentView: View {
     var studentList: some View {
         ScrollView {
             VStack(spacing: 14) {
-                if !todayLessons.isEmpty || !toConfirm.isEmpty {
-                    LessonCheckInCard(today: todayLessons, toConfirm: toConfirm)
-                }
                 if !catchUp.isEmpty {
                     needsNote
                 }
@@ -146,36 +135,53 @@ struct ContentView: View {
         }
     }
 
-    @ViewBuilder
+    // A student's card: tapping it opens the student; today's lessons sit at the bottom with a
+    // circle to tick them done (outside the card's button, so the circle gets its own tap).
     func card(for student: Student) -> some View {
-        if sizeClass == .compact {
-            NavigationLink {
-                StudentDetailView(student: student)
-            } label: {
-                StudentCard(student: student)
+        VStack(alignment: .leading, spacing: 10) {
+            if sizeClass == .compact {
+                NavigationLink {
+                    StudentDetailView(student: student)
+                } label: {
+                    StudentCard(student: student)
+                }
+            } else {
+                Button {
+                    selected = student
+                } label: {
+                    StudentCard(student: student)
+                }
             }
-        } else {
-            Button {
-                selected = student
-            } label: {
-                StudentCard(student: student)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .stroke(Theme.ink, lineWidth: selected === student ? 3 : 0)
-                    )
+            ForEach(StudentCard.todayLessons(for: student)) { lesson in
+                TodayLessonRow(lesson: lesson)
             }
         }
+        .foregroundStyle(Theme.ink)
+        .card(Theme.color(for: student))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(Theme.ink, lineWidth: sizeClass != .compact && selected === student ? 3 : 0)
+        )
     }
 }
 
 struct StudentCard: View {
     let student: Student
 
+    // After today: today's lessons have their own rows with a circle.
     var nextLesson: Lesson? {
-        student.lessons
-            .filter(\.isUpcoming)
+        let tomorrow = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)
+        return student.lessons
+            .filter { $0.isUpcoming && $0.date >= tomorrow }
             .sorted { $0.date < $1.date }
             .first
+    }
+
+    // Lessons dated today, ticked or not.
+    static func todayLessons(for student: Student) -> [Lesson] {
+        student.lessons
+            .filter { Calendar.current.isDateInToday($0.date) }
+            .sorted { $0.date < $1.date }
     }
 
     var body: some View {
@@ -204,7 +210,7 @@ struct StudentCard: View {
                         .font(.rounded(.caption, .medium))
                         .foregroundStyle(Theme.secondaryText)
                 } else {
-                    Text("No lesson planned")
+                    Text(StudentCard.todayLessons(for: student).isEmpty ? "No lesson planned" : "Nothing planned after today")
                         .font(.rounded(.subheadline, .medium))
                         .foregroundStyle(Theme.secondaryText)
                 }
@@ -214,7 +220,8 @@ struct StudentCard: View {
             .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .foregroundStyle(Theme.ink)
-        .card(Theme.color(for: student))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

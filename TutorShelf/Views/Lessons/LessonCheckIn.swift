@@ -1,102 +1,136 @@
 import SwiftUI
 import SwiftData
 
-// The home screen's check-in: today's lessons with a big Done button, and past lessons
-// nobody ticked, tucked into one grey line ("2 past lessons to confirm").
-// Done asks for quick feedback; with a note the lesson is finished, without one it waits
-// in Needs a note.
-struct LessonCheckInCard: View {
-    let today: [Lesson]
-    let toConfirm: [Lesson]
-    @Environment(\.modelContext) private var context
+// Today's lesson on a student's card: a circle to tick it done (which asks for quick feedback),
+// and a long press for Moved or Cancelled.
+struct TodayLessonRow: View {
+    let lesson: Lesson
+    @State private var showingDone = false
+    @State private var moving = false
+    @State private var cancelling = false
+
+    var done: Bool { lesson.isTaught }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button {
+                if !done { showingDone = true }
+            } label: {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(done ? Theme.ink : Theme.secondaryText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(done ? "Lesson done" : "Mark lesson done")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Today · \(lesson.date.formatted(date: .omitted, time: .shortened))")
+                    .font(.rounded(.caption, .bold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .textCase(.uppercase)
+                Text(lesson.topic)
+                    .font(.rounded(.subheadline, .bold))
+                    .strikethrough(done)
+                    .foregroundStyle(done ? Theme.secondaryText : Theme.ink)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 2)
+        .padding(.trailing, 12)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contextMenu {
+            if !done {
+                Button("Moved to another day", systemImage: "calendar") { moving = true }
+                Button("Cancelled", systemImage: "xmark.circle", role: .destructive) { cancelling = true }
+            }
+        }
+        .sheet(isPresented: $showingDone) { LessonDoneSheet(lesson: lesson) }
+        .sheet(isPresented: $moving) { MoveLessonSheet(lesson: lesson) }
+        .cancelAlert(for: lesson, isPresented: $cancelling)
+    }
+}
+
+// Past lessons nobody ticked, from the line under a student's name: Done, Moved or Cancelled.
+struct PastLessonsSheet: View {
+    let student: Student
+    @Environment(\.dismiss) private var dismiss
     @State private var doneLesson: Lesson?
     @State private var movingLesson: Lesson?
     @State private var cancelling: Lesson?
-    @State private var showingPast = false
+
+    var lessons: [Lesson] { student.lessonsToConfirm }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !today.isEmpty {
-                Text("Today")
-                    .font(.rounded(.headline, .heavy))
-                ForEach(today) { lesson in
-                    row(lesson, showsDate: false)
-                }
-            }
-            if !toConfirm.isEmpty {
-                if !today.isEmpty { Divider().padding(.vertical, 4) }
-                DisclosureGroup(isExpanded: $showingPast) {
-                    ForEach(toConfirm) { lesson in
-                        row(lesson, showsDate: true)
-                    }
-                } label: {
-                    Label(toConfirm.count == 1 ? "1 past lesson to confirm" : "\(toConfirm.count) past lessons to confirm",
-                          systemImage: "clock.arrow.circlepath")
-                        .font(.rounded(.subheadline, .bold))
+        NavigationStack {
+            List {
+                if lessons.isEmpty {
+                    Text("All caught up.")
                         .foregroundStyle(Theme.secondaryText)
                 }
-                .tint(Theme.secondaryText)
+                ForEach(lessons) { lesson in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(lesson.topic)
+                                .font(.rounded(.body, .bold))
+                                .lineLimit(1)
+                            Text(lesson.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
+                                .font(.rounded(.caption, .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        Spacer()
+                        Menu {
+                            Button("Done", systemImage: "checkmark") { doneLesson = lesson }
+                            Button("Moved to another day", systemImage: "calendar") { movingLesson = lesson }
+                            Button("Cancelled", systemImage: "xmark.circle", role: .destructive) { cancelling = lesson }
+                        } label: {
+                            Text("Confirm")
+                                .font(.rounded(.subheadline, .bold))
+                                .frame(minHeight: 44)
+                        }
+                    }
+                }
             }
+            .font(.rounded(.body))
+            .navigationTitle("Past lessons to confirm")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+            .sheet(item: $doneLesson) { LessonDoneSheet(lesson: $0) }
+            .sheet(item: $movingLesson) { MoveLessonSheet(lesson: $0) }
+            .cancelAlert(for: cancelling, isPresented: Binding(get: { cancelling != nil },
+                                                               set: { if !$0 { cancelling = nil } }))
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .sheet(item: $doneLesson) { lesson in
-            LessonDoneSheet(lesson: lesson)
-        }
-        .sheet(item: $movingLesson) { lesson in
-            MoveLessonSheet(lesson: lesson)
-        }
-        .alert("Cancel this lesson?", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } })) {
+    }
+}
+
+extension View {
+    // "Cancel this lesson?" Removes the lesson; its worksheet stays in the library.
+    func cancelAlert(for lesson: Lesson?, isPresented: Binding<Bool>) -> some View {
+        modifier(CancelLessonAlert(lesson: lesson, isPresented: isPresented))
+    }
+}
+
+struct CancelLessonAlert: ViewModifier {
+    let lesson: Lesson?
+    @Binding var isPresented: Bool
+    @Environment(\.modelContext) private var context
+
+    func body(content: Content) -> some View {
+        content.alert("Cancel this lesson?", isPresented: $isPresented) {
             Button("Cancel lesson", role: .destructive) {
-                if let lesson = cancelling { context.delete(lesson) }
-                cancelling = nil
+                if let lesson { context.delete(lesson) }
             }
-            Button("Keep it", role: .cancel) { cancelling = nil }
+            Button("Keep it", role: .cancel) { }
         } message: {
             Text("The lesson is removed. Its worksheet stays in the library.")
         }
-    }
-
-    func row(_ lesson: Lesson, showsDate: Bool) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(lesson.student?.name ?? "Student")
-                    .font(.rounded(.body, .bold))
-                Text(lesson.topic)
-                    .font(.rounded(.subheadline, .medium))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Text(showsDate ? lesson.date.formatted(.dateTime.month(.abbreviated).day())
-                           : lesson.date.formatted(date: .omitted, time: .shortened))
-                .font(.rounded(.caption, .bold))
-                .foregroundStyle(Theme.secondaryText)
-            Menu {
-                Button("Moved to another day", systemImage: "calendar") { movingLesson = lesson }
-                Button("Cancelled", systemImage: "xmark.circle", role: .destructive) { cancelling = lesson }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.title3)
-                    .foregroundStyle(Theme.secondaryText)
-                    .frame(width: 44, height: 44)
-            }
-            .accessibilityLabel("More options for \(lesson.student?.name ?? "this") lesson")
-            Button {
-                doneLesson = lesson
-            } label: {
-                Label("Done", systemImage: "checkmark")
-                    .font(.rounded(.subheadline, .bold))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 40)
-                    .foregroundStyle(.white)
-                    .background(Theme.ink, in: Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.vertical, 6)
     }
 }
 
