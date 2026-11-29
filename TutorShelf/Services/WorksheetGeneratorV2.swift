@@ -218,6 +218,9 @@ enum WorksheetGeneratorV2 {
             // Designed pages are HTML, so the replies are longer and take longer.
             let reply = try await ClaudeClient.ask(system: system, prompt: prompt,
                                                    maxTokens: designed ? 24000 : 4000, timeout: designed ? 420 : 90,
+                                                   // The first try thinks fully. If it failed (usually by thinking so
+                                                   // long the page was cut off), the retry thinks less and finishes.
+                                                   effort: attempt == 1 ? nil : "medium",
                                                    label: attempt == 1 ? label : "\(label) retry")
             // Designed parts: on the last try, a cut-off reply still gives its finished blocks.
             let decoded = try? WorksheetGenerator.decode(PartContent.self, from: reply, step: label,
