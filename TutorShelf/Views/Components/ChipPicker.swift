@@ -6,7 +6,7 @@ enum ProfileOptions {
     static let focusSkills = ["Phonics", "Reading fluency", "Comprehension", "Vocabulary", "Grammar", "Spelling",
                               "Writing", "Number sense", "Math facts", "Operations", "Fractions", "Word problems",
                               "Test prep"]
-    static let colors = ["Pink", "Purple", "Pastels", "Blue", "Teal", "Green", "Yellow", "Orange", "Red", "Rainbow"]
+    static let colors = ["Pink", "Purple", "Blue", "Teal", "Green", "Yellow", "Orange", "Red", "Rainbow"]
     static let learningStyles = ["Competitive", "Likes timers", "Loves games", "Needs short tasks",
                                  "Visual learner", "Loves drawing", "Likes reading", "Gets anxious with tests",
                                  "Patient", "Easily distracted", "Likes clear steps"]
