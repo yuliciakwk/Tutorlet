@@ -157,3 +157,9 @@
 .dz .k-match { grid-template-columns: minmax(0, 1fr) minmax(70px, 28%) minmax(0, 1fr); row-gap: 14px; align-content: space-around; }
 .dz .k-card:has(> .k-match) { display: flex; flex-direction: column; }
 .dz .k-card > .k-match { flex: 1 1 auto; }
+
+/* Section bars: the label ("PART D") never breaks; a long instruction wraps beside it, and the
+   corners stay neat when the bar runs to two lines. */
+.k-bar { border-radius: 18px; align-items: flex-start; }
+.k-bar b { flex: none; white-space: nowrap; }
+.k-bar > :not(b) { min-width: 0; }
