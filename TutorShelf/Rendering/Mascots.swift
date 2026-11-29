@@ -41,7 +41,8 @@ nonisolated enum Mascots {
 
     // style → name → SVG
     static let heads: [String: [String: String]] = {
-        guard let text = try? WorksheetGenerator.resource("mascot-heads", "json"),
+        guard let url = Bundle.main.url(forResource: "mascot-heads", withExtension: "json"),
+              let text = try? String(contentsOf: url, encoding: .utf8),
               let heads = try? JSONDecoder().decode([String: [String: String]].self, from: Data(text.utf8)) else { return [:] }
         return heads
     }()
