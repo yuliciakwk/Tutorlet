@@ -92,6 +92,11 @@ struct StudentDetailView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(Theme.color(for: student))
+        // Tapping the name card opens their About tab (the link inside still works on its own).
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(.snappy) { tab = .about } }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Shows their About tab")
     }
 }
 
