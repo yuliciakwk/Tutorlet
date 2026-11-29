@@ -139,7 +139,7 @@ struct CancelLessonAlert: ViewModifier {
 struct LessonDoneSheet: View {
     @Bindable var lesson: Lesson
     @Environment(\.dismiss) private var dismiss
-    @State private var rating = "Okay"
+    @State private var rating = ""
     @State private var pack = ""
     @State private var note = ""
 
@@ -169,14 +169,8 @@ struct LessonDoneSheet: View {
                 Section {
                     TextField("A line for the lesson note (optional)", text: $note, axis: .vertical)
                 } footer: {
-                    Text(trimmedNote.isEmpty ? "Without a note, this lesson waits in Needs a note. Notes are shared in the monthly report."
+                    Text(trimmedNote.isEmpty ? "Everything here is optional. Without a note, this lesson waits in Needs a note. Notes are shared in the monthly report."
                                              : "Shared in the monthly report. For private notes, edit the lesson later.")
-                }
-                Section {
-                    Button("Mark done, add feedback later") {
-                        lesson.completedOn = Date()
-                        dismiss()
-                    }
                 }
             }
             .font(.rounded(.body))
@@ -191,12 +185,11 @@ struct LessonDoneSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     func save() {
         lesson.completedOn = Date()
-        lesson.rating = rating
+        if !rating.isEmpty { lesson.rating = rating }
         if !pack.isEmpty { lesson.packDifficulty = pack }
         if !trimmedNote.isEmpty {
             lesson.note = trimmedNote
@@ -233,6 +226,5 @@ struct MoveLessonSheet: View {
             }
             .onAppear { date = max(lesson.date, Date()) }
         }
-        .presentationDetents([.medium])
     }
 }
