@@ -368,9 +368,13 @@ enum WorksheetGeneratorV2 {
                                        colorLevel: brief?.colorLevel ?? "balanced",
                                        icons: brief?.iconStyle ?? "stars",
                                        partLabel: plan.partLabel ?? "Part")
-        metrics.style.mascot = Mascots.svg(Mascots.name(plan: plan, brief: brief, interests: student.interests,
-                                                        skin: metrics.style.skin, level: student.level),
-                                           skin: metrics.style.skin)
+        let mascotName = Mascots.name(plan: plan, brief: brief, interests: student.interests,
+                                      skin: metrics.style.skin, level: student.level)
+        metrics.style.mascot = Mascots.svg(mascotName, skin: metrics.style.skin)
+        if metrics.style.skin == "cozy" {
+            metrics.style.partMascots = Mascots.friends(main: mascotName, interests: student.interests, level: student.level)
+                .compactMap { Mascots.svg($0, skin: "cozy") }
+        }
         // Roomier pages, reading support, and for a student who gets anxious with tests no clock
         // and no score out of N, whatever the plan says.
         // How decorated the pages are: playfulness 3 → 1, 4 → 2, 5 → 3; Secondary at most 1.
@@ -378,7 +382,6 @@ enum WorksheetGeneratorV2 {
         var deco = playful >= 5 ? 3 : playful == 4 ? 2 : 1
         if student.level == "Secondary" { deco = min(deco, 1) }
         metrics.style.deco = deco
-        if deco < 2 { metrics.style.mascot = nil }
         if deco >= 2, let words = plan.coverWords {
             func label(_ text: String?) -> String? {
                 let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

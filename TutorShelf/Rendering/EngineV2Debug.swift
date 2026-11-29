@@ -45,6 +45,10 @@ enum EngineV2Debug {
                                        partLabel: skin == "game" ? "Level" : "Part")
         if skin == "cozy" || skin == "game" {
             metrics.style.mascot = Mascots.svg(skin == "game" ? "hero" : "owl", skin: skin)
+            if skin == "cozy" {
+                metrics.style.partMascots = Mascots.friends(main: "owl", interests: "animals", level: level)
+                    .compactMap { Mascots.svg($0, skin: "cozy") }
+            }
         }
         metrics.style.timed = skin == "game"          // shows "My time ___ min" in the headers
         if skin == "game" {                            // fully playful: themed words inside too

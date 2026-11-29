@@ -8,13 +8,14 @@ nonisolated struct PageStyle: Equatable {
     var icons = "stars"                   // score strip: stars, hearts, faces or circles
     var partLabel = "Part"                // the game header badge: "LEVEL 2"
     var mascot: String?                   // the character's SVG (cozy and game only), or nil
+    var partMascots: [String] = []        // cozy: one animal friend per part header (SVGs), in turn
     var timed = false                     // a "My time" line in each part's header
     var showScore = true                  // "Score __ / N" in the strip (off for anxious students)
     var roomy = false                     // StudentNeeds: more space
     var reading = false                   // StudentNeeds: reading support (letter and word spacing)
 
     // How decorated game and cozy pages are, from the brief's playfulness and the level:
-    // 1 = bands and plan cards only, 2 = plus sparkles, circles and the character,
+    // 1 = bands, plan cards and the character, 2 = plus sparkles and circles,
     // 3 = plus the theme's own words on the title page. Secondary students get at most 1.
     var deco = 2
     // Labels inside the pages, in the theme's words when deco is 2 or more.

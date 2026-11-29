@@ -126,6 +126,8 @@
 .cv-char svg { width: 112px; height: 112px; margin: 0; }
 .ring { align-items: center; }
 .ring svg { width: 60px; height: 60px; margin: 0; }
+.gring { width: 68px; height: 68px; background: #FFFFFF; }
+.gring svg { width: 52px; height: 52px; }
 .cert2 .medal { align-items: center; }
 .cert2 .medal > svg { width: 132px; height: 132px; }
 

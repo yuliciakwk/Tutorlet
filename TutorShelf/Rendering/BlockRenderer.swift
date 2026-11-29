@@ -462,9 +462,14 @@ nonisolated enum BlockRenderer {
     // title, the minutes tag, and (cozy) the character in a circle.
     static func bandHTML(title: String, minutes: Int, number: Int, metrics: BlockMetrics) -> String {
         let style = metrics.style
-        let clock = style.timed ? "<p>My time <span class=\"tline\"></span> min</p>" : ""
-        let ring = style.skin == "cozy" ? (style.mascot.map { "<div class=\"ring\">\($0)</div>" } ?? "") : ""
-        let tag = style.skin == "cozy" && style.mascot != nil ? "" : "<div class=\"tag\">\(minutes) MIN</div>"
+        let gameMinutes = style.skin == "game" && style.mascot != nil ? "\(minutes) min" : ""
+        let clock = style.timed ? "<p>\(gameMinutes.isEmpty ? "" : gameMinutes + " · ")My time <span class=\"tline\"></span> min</p>"
+            : gameMinutes.isEmpty ? "" : "<p>\(gameMinutes)</p>"
+        // Cozy: the part's animal friend in a soft circle. Game: the pack's hero in a white circle.
+        let friend = style.partMascots.isEmpty ? style.mascot : style.partMascots[(max(number, 1) - 1) % style.partMascots.count]
+        let ring = style.skin == "cozy" ? (friend.map { "<div class=\"ring\">\($0)</div>" } ?? "")
+            : style.skin == "game" ? (style.mascot.map { "<div class=\"ring gring\">\($0)</div>" } ?? "") : ""
+        let tag = style.banded && style.mascot != nil ? "" : "<div class=\"tag\">\(minutes) MIN</div>"
         let chip = style.skin == "cozy" ? "<span class=\"chap\">\(escape(style.partLabel.uppercased())) \(number) · \(minutes) MIN</span>" : ""
         let badge = style.skin == "game"
             ? "<div class=\"badge\"><small>\(escape(style.partLabel.uppercased()))</small><b>\(number)</b></div>" : ""

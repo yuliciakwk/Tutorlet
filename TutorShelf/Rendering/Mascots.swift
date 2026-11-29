@@ -8,10 +8,12 @@ import Foundation
 // Who gets one:
 // - Primary (K–3): yes, any character.
 // - Intermediate (4–7): yes, but only one that comes from the plan, theme or their own
-//   interests, and the little-kid ones (bunny, bear, cat) only when they asked for that animal.
+//   interests, and the little-kid ones (bunny, bear, cat) only when they asked for that animal
+//   or for animals or cute things.
+// Cozy packs also give each part's header its own animal friend (friends(main:)).
 // - Secondary (8–12): never.
 // Also never on Plain or Classic sheets, or when the brief's playfulness is 1–2.
-enum Mascots {
+nonisolated enum Mascots {
     // Words in a theme or interest that point to each character. The first match wins.
     static let aliases: [(name: String, words: [String])] = [
         ("hero", ["superhero", "super hero", "hero", "comic"]),
@@ -29,9 +31,9 @@ enum Mascots {
         ("frog", ["frog", "pond", "swamp"]),
         ("chef", ["cooking", "baking", "chef", "food", "kitchen"]),
         ("owl", ["nature", "forest", "owl", "bird", "outdoor", "camping"]),
-        ("dog", ["dog", "puppy", "puppies", "animal", "pet"]),
+        ("dog", ["dog", "puppy", "puppies", "pet"]),
         ("cat", ["cat", "kitten", "kitty"]),
-        ("bunny", ["bunny", "rabbit", "cute"]),
+        ("bunny", ["bunny", "rabbit", "cute", "animal"]),
         ("bear", ["bear", "teddy"]),
     ]
 
@@ -64,7 +66,7 @@ enum Mascots {
             }
         }
         for text in [brief?.theme, plan.theme, interests].compactMap({ $0 }) {
-            if let match = match(text, skipping: older ? ["cute"] : []) {
+            if let match = match(text, skipping: older && !wantsCute(interests) ? ["cute"] : []) {
                 if older && littleKid.contains(match) && !asked(for: match, in: interests) { continue }
                 return match
             }
@@ -74,8 +76,27 @@ enum Mascots {
 
     // "Cats" in the interests counts as asking for the cat; "Animals" or "Cute things" doesn't.
     static func asked(for name: String, in interests: String) -> Bool {
+        if littleKid.contains(name) && wantsCute(interests) { return true }
         let words = aliases.first { $0.name == name }?.words.filter { $0 != "cute" } ?? []
         return words.contains { contains($0, in: interests) }
+    }
+
+    // "Animals", "cute things", "kawaii": an older student who asks for cute gets the cute animals too.
+    static func wantsCute(_ interests: String) -> Bool {
+        ["cute", "animal", "kawaii", "plush", "stuffie", "pet"].contains { contains($0, in: interests) }
+    }
+
+    // Cozy packs: a different animal friend on each part's header, like the Cozy Math Journal.
+    // The pack's own character comes first, then animals the student named, then the rest.
+    static let animals = ["bunny", "cat", "bear", "dog", "owl", "frog"]
+    static func friends(main: String?, interests: String, level: String) -> [String] {
+        guard let main else { return [] }
+        let cuteOK = level == "Primary" || wantsCute(interests)
+        let allowed = animals.filter { cuteOK || !littleKid.contains($0) }
+        let named = allowed.filter { asked(for: $0, in: interests) }
+        var list = [main]
+        for name in named + allowed where !list.contains(name) && library[name] != nil { list.append(name) }
+        return list
     }
 
     static func contains(_ word: String, in text: String) -> Bool {

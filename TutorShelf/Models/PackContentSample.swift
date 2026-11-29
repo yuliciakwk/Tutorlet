@@ -163,6 +163,16 @@ nonisolated enum EngineV2Check {
         checks.append(EngineCheck(name: "Too-big numbers give no answer instead of crashing",
                                   passed: tooBig == nil))
 
+        // Characters: a Grade 4–7 student who likes animals or cute things gets the cute animals,
+        // and cozy parts take turns with animal friends.
+        let cute = Mascots.match("Animals and cute things")
+        let friends = Mascots.friends(main: "bunny", interests: "animals, cute things", level: "Intermediate")
+        let sporty = Mascots.friends(main: "soccer", interests: "soccer", level: "Intermediate")
+        checks.append(EngineCheck(name: "Cute animals for an older kid who asks",
+                                  passed: cute == "bunny" && Mascots.asked(for: "bunny", in: "animals, cute things")
+                                      && friends.first == "bunny" && friends.count >= 4
+                                      && sporty.first == "soccer" && !sporty.contains("bunny"),
+                                  detail: "\(cute ?? "none"), \(friends), \(sporty)"))
         return checks + runM6()
     }
 
