@@ -42,11 +42,18 @@ enum ClaudeClient {
         let cache_control: CacheControl?
     }
 
+    // How hard Claude thinks before writing: "low", "medium" or "high". nil = the model's
+    // default (high). Thinking is billed as written tokens, so small jobs use less.
+    private struct OutputConfig: Encodable {
+        let effort: String
+    }
+
     private struct Body: Encodable {
         let model: String
         let max_tokens: Int
         let system: [SystemBlock]
         let messages: [Message]
+        let output_config: OutputConfig?
     }
 
     // What Claude sends back
@@ -72,11 +79,12 @@ enum ClaudeClient {
     static func warm(system: String, model: String = ClaudeClient.mainModel, needed: Bool = true) async {
         guard needed else { return }
         _ = try? await ask(system: system, prompt: "Reply with OK.", maxTokens: 5, timeout: 30,
-                           model: model, label: "cache warm-up")
+                           model: model, effort: "low", label: "cache warm-up")
     }
 
     static func ask(system: String, prompt: String, maxTokens: Int = 1500, timeout: TimeInterval = 60,
-                    model: String = ClaudeClient.mainModel, label: String = "request") async throws -> String {
+                    model: String = ClaudeClient.mainModel, effort: String? = nil,
+                    label: String = "request") async throws -> String {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
@@ -88,7 +96,8 @@ enum ClaudeClient {
         let body = Body(model: model,
                         max_tokens: maxTokens,
                         system: [SystemBlock(text: system, cache_control: CacheControl())],
-                        messages: [Message(role: "user", content: prompt)])
+                        messages: [Message(role: "user", content: prompt)],
+                        output_config: effort.map { OutputConfig(effort: $0) })
         request.httpBody = try JSONEncoder().encode(body)
 
         let started = ContinuousClock.now

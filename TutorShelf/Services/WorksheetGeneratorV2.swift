@@ -180,7 +180,7 @@ enum WorksheetGeneratorV2 {
     static func styleNote(context: String) async -> String? {
         guard let system = try? WorksheetGenerator.resource("style-note-prompt", "txt"),
               let reply = try? await ClaudeClient.ask(system: system, prompt: context, maxTokens: 1000, timeout: 45,
-                                                      model: ClaudeClient.fastModel, label: "style note") else { return nil }
+                                                      model: ClaudeClient.fastModel, effort: "low", label: "style note") else { return nil }
         let note = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         #if DEBUG
         print("v2 style note:\n\(note)")
@@ -370,7 +370,7 @@ enum WorksheetGeneratorV2 {
         \(context)
         """
         let label = "v2 part \(index + 1) top-up"
-        guard let reply = try? await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 8000, timeout: 240, label: label),
+        guard let reply = try? await ClaudeClient.ask(system: system, prompt: prompt, maxTokens: 8000, timeout: 240, effort: "medium", label: label),
               let more = try? WorksheetGenerator.decode(DesignedTopUp.self, from: reply, step: label),
               !more.blocks.isEmpty else {
             #if DEBUG
