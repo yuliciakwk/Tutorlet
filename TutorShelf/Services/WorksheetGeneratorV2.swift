@@ -41,9 +41,10 @@ enum WorksheetGeneratorV2 {
         }
         // Bingo is for math only, whatever the reply asked for.
         let mathLesson = isMath(student: student, lesson: lesson)
+        let bingoOK = bingoAllowed(student: student, lesson: lesson)
         var parts = plan.parts.indices.compactMap { written[$0] }.map { part -> PartContent in
             var part = part
-            if !mathLesson || part.isDesigned { part.bingo = false }
+            if !bingoOK || part.isDesigned { part.bingo = false }
             return part
         }
         var packMetrics = metrics(for: student, plan: plan)
@@ -215,9 +216,10 @@ enum WorksheetGeneratorV2 {
             }
         }
         let mathLesson = isMath(student: student, lesson: lesson)
+        let bingoOK = bingoAllowed(student: student, lesson: lesson)
         parts = parts.map { part in
             var part = part
-            if !mathLesson || part.isDesigned { part.bingo = false }
+            if !bingoOK || part.isDesigned { part.bingo = false }
             return part
         }
         var packMetrics = metrics(for: student, plan: plan)
@@ -393,6 +395,11 @@ enum WorksheetGeneratorV2 {
         metrics.style.scratchLabel = student.subjects.lowercased().contains("math") ? "Working space" : "Notes"
         metrics.style.showScore = !studentNeeds.anxious
         return metrics
+    }
+
+    // Bingo is for math lessons with Primary (K–3) students only.
+    static func bingoAllowed(student: Student, lesson: Lesson) -> Bool {
+        student.level == "Primary" && isMath(student: student, lesson: lesson)
     }
 
     // Whether this lesson is math, from its roadmap track (or the student's only track), or else

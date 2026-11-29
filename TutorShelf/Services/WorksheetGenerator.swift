@@ -358,6 +358,9 @@ enum WorksheetGenerator {
         Main focus (most questions go here): \(student.mainFocus.isEmpty ? "not set: follow the lesson and roadmap" : student.mainFocus)
         Working levels (pitch each skill here, not just at the grade): \(student.workingLevels.isEmpty ? "not set: use the grade" : student.workingLevels)
         Difficulty signal: \(student.difficultySignal)
+        Bingo: \(WorksheetGeneratorV2.bingoAllowed(student: student, lesson: lesson)
+            ? "allowed (a math lesson for a Primary student)"
+            : "NOT allowed (bingo is only for math lessons with Primary K–3 students). Never plan or design a bingo activity; if the design brief's ending includes bingo, use another ending instead (a BOSS round or a certificate).")
         Interests: \(student.interests)
         Learning style: \(student.learningStyle)
         Notes: \(student.notes)

@@ -135,3 +135,10 @@
 .blk-dz > .dz { flex: 1 1 auto; display: flex; flex-direction: column; }
 .blk-dz > .dz > * { flex: 1 1 auto; }
 .blk-dz > .dz > .k-bar { flex: none; }
+
+/* Title page: the band grows to fit its words, always with green (band colour) below the last
+   line; the plan cards below get a little tighter to make room. Long titles get smaller. */
+.cv-hero { height: auto; min-height: 300px; padding-bottom: 34px; }
+.poster.compact .cv-hero { height: auto; min-height: 240px; padding-bottom: 28px; }
+.poster .cv-body { min-height: 0; }
+.dz .k-one.k-grid { grid-template-columns: minmax(0, 1fr) !important; }

@@ -100,7 +100,15 @@ nonisolated enum DesignSanitizer {
         for pattern in patterns {
             text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
         }
-        return cleanCSS(text)
+        return widenWriting(cleanCSS(text))
+    }
+
+    // Sentence writing never sits in narrow columns: a grid holding writing lines (.k-lines)
+    // becomes one column, so each line runs the full width of the page.
+    static func widenWriting(_ html: String) -> String {
+        guard html.contains("k-lines"), html.contains("k-grid") else { return html }
+        // (k-grid is 2 columns by default, so mark it rather than rely on a --cols value.)
+        return html.replacingOccurrences(of: #"class="k-grid"#, with: #"class="k-one k-grid"#)
     }
 
     static func cleanCSS(_ css: String) -> String {

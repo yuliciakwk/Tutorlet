@@ -483,6 +483,7 @@ nonisolated enum BlockRenderer {
         let last = words.count > 1 ? words.removeLast() : ""
         let longest = ([words.joined(separator: " "), last].map(\.count).max() ?? 0)
         var size = longest > 16 ? 34 : longest > 11 ? 42 : 50
+        if !last.isEmpty && words.joined(separator: " ").count + last.count > 18 { size -= 6 }   // two long lines
         if style.deco < 2 { size = min(size, 36) }          // toned down: a smaller title
         let title = "<div class=\"cv-title\" style=\"font-size:\(size)px\">\(escape(words.joined(separator: " ")))"
             + (last.isEmpty ? "" : "<span>\(escape(last))</span>") + "</div>"

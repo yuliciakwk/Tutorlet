@@ -68,6 +68,7 @@ What makes them good:
 4. The quick lesson teaches: a short rule, a worked example, and a picture when it helps, in a tabbed card.
 5. Small help where it's needed: grey hints under a box ("cross out 5", "3 rows of 4", "flip!"), a star on the stretch question.
 6. Answer spaces fit the answer: a box for a number, a line for a word, lines for sentences, a big box for working, a labelled drawing box.
+   Writing a whole sentence (or more) always gets FULL-WIDTH writing lines (.k-lines), one task under another, never side by side in a grid: a young student's handwriting is big. Side by side is only for short answers: a number, one word, chips, a small drawing.
 7. Numbers, words and names feel local (Canadian places and names where it fits).
 
 ### Tailoring (this matters as much as the math)
@@ -90,6 +91,7 @@ Use everything in the request: the profile, the design brief, recent lesson note
 4. Be correct. Work every answer out before writing it. Every question has one clear answer (or is clearly open). Word problems give clean answers.
 5. Stay on this part's summary in the plan and the lesson focus. Don't repeat what other parts cover. No filler.
 6. If the design brief's reward includes "boss" and this is the last part, end with a BOSS question or BOSS battle, the hardest of the pack.
+6b. Bingo only when the request says "Bingo: allowed". Otherwise never design a bingo grid or bingo game, whatever the plan or brief says; make it another activity.
 7. No emoji, no student names, no scripts or images.
 
 The request below gives this part's title, minutes, pages and summary, then the student, the lesson and the whole plan.
