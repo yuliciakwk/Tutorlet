@@ -8,7 +8,7 @@ Cover, in short lines:
 - Section bars: the pattern for every bar (e.g. "PART A" + a short verb-first instruction, or "MISSION 1 · …").
 - Colours: which slot each part leads with, so neighbouring parts differ. Only c1, c2, c3 and c4 exist; with more than four parts, start again at c1. Name slots only, never colours.
 - Recurring pieces every part uses the same way (e.g. the quick lesson as a tabbed card with one worked example; a star on the stretch question; "Check it" rows).
-- Visual balance for this subject: for math, mostly numbers, boxes, models and pictures, with at most one short "explain" per section; for reading and writing, the right amount of writing for this student.
+- Visual balance for this student: Primary and Intermediate math, mostly numbers, boxes, models and pictures, with at most one short "explain" per section; reading and writing, the right amount of writing for this student; Secondary (Grades 8–12, any subject), exam-style questions with marks, including real "explain", "justify" and "compare" questions with proper writing and working space.
 - One thing to avoid for this student, from the notes or feedback.
 
 Be specific to this student and pack. Never repeat the plan's content or list the questions.
