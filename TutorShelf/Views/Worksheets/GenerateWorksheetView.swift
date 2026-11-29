@@ -21,6 +21,9 @@ struct GenerateWorksheetView: View {
     @State private var showingTutorCopy = false
     @State private var showingFix = false
     @State private var confirmingExit = false
+    // The waiting game: while it's being played, a finished pack waits behind a banner.
+    @State private var playing = false
+    @State private var readyStage: Stage?
     // Every pack uses the new engine with Claude-designed pages (the old engine stays in the code).
     private let useEngineV2 = true
     private let useDesignedPages = true
@@ -33,11 +36,14 @@ struct GenerateWorksheetView: View {
                 switch stage {
                 case .planning: waiting(status.isEmpty ? "Planning the lesson…" : status, hint: "Usually 10–20 seconds")
                 case .plan: planCard
-                case .writing: waiting(status, hint: useEngineV2 && useDesignedPages
-                                       ? "Usually 2–3 minutes: each part is designed for this student, all at the same time."
-                                       : useEngineV2
-                                       ? "Usually 30–40 seconds. Each part is written at the same time."
-                                       : "Usually about a minute. Each part is written at the same time.")
+                case .writing:
+                    WaitingRoom(status: status,
+                                hint: "Usually 2–3 minutes: each part is designed for this student, all at the same time.",
+                                studentName: lesson.student?.name ?? "Your",
+                                readyToOpen: readyStage != nil,
+                                failed: readyStage == .failed,
+                                onOpen: openReady,
+                                playing: $playing)
                 case .preview: previewScreen
                 case .failed: failedScreen
                 }
@@ -293,7 +299,7 @@ struct GenerateWorksheetView: View {
             packV2 = result.pack
             pdf = result.pdf
             tutorPDF = result.tutorPDF
-            stage = .preview
+            finish(.preview)
         } catch {
             fail(error) { await fixPages(parts, note: note, remember: false) }
         }
@@ -359,7 +365,7 @@ struct GenerateWorksheetView: View {
                 pack = result.pack
                 pdf = result.pdf
             }
-            stage = .preview
+            finish(.preview)
         } catch {
             fail(error) { await writePages(plan) }
         }
@@ -368,7 +374,24 @@ struct GenerateWorksheetView: View {
     func fail(_ error: Error, retry action: @escaping () async -> Void) {
         errorMessage = error.localizedDescription
         retry = action
-        stage = .failed
+        finish(.failed)
+    }
+
+    // Moves on from the waiting screen, unless the tutor is playing: then the result waits
+    // behind a banner until they tap it.
+    func finish(_ next: Stage) {
+        if stage == .writing && playing {
+            readyStage = next
+        } else {
+            stage = next
+        }
+    }
+
+    func openReady() {
+        guard let next = readyStage else { return }
+        readyStage = nil
+        playing = false
+        stage = next
     }
 
     func save() {
