@@ -536,8 +536,14 @@ nonisolated enum BlockRenderer {
         let star = "<path d=\"M12 1.8l3.05 6.55 7.15.82-5.3 4.86 1.45 7.07L12 17.55l-6.35 3.55 1.45-7.07-5.3-4.86 7.15-.82z\"/>"
         let twinkles = [("left:30px;top:44px", 22), ("left:120px;top:20px", 16), ("right:30px;top:44px", 22), ("right:120px;top:20px", 16)]
             .map { "<svg class=\"twinkle\" viewBox=\"0 0 24 24\" style=\"\($0.0);width:\($0.1)px;height:\($0.1)px\">\(star)</svg>" }.joined()
+        // A short award title fits inside the star; a longer one ("Periodic Trends Achievement")
+        // goes underneath it, like the character version, so it never spills over the points.
+        let words = title.split(separator: " ")
+        let fitsInStar = words.count <= 3 && words.allSatisfy { $0.count <= 8 } && title.count <= 22
         let medal = metrics.style.mascot.map { "<div class=\"medal\">\($0)</div><h2>\(escape(title))</h2>" }
-            ?? "<div class=\"medal star\"><svg viewBox=\"0 0 24 24\">\(star)</svg><span>\(escape(title))</span></div>"
+            ?? (fitsInStar
+                ? "<div class=\"medal star\"><svg viewBox=\"0 0 24 24\">\(star)</svg><span>\(escape(title))</span></div>"
+                : "<div class=\"medal star\"><svg viewBox=\"0 0 24 24\">\(star)</svg></div><h2>\(escape(title))</h2>")
         let five = String(repeating: "<svg viewBox=\"0 0 24 24\">\(star)</svg>", count: 5)
         return "<div class=\"cert2\">" + twinkles
             + "<h1>Certificate</h1><small>of awesomeness</small>" + medal
