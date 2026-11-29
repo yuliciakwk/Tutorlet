@@ -135,26 +135,27 @@ struct ContentView: View {
         }
     }
 
+    // Tapping the name or the next lesson opens the student.
+    @ViewBuilder
+    func opener<Content: View>(for student: Student, @ViewBuilder label: () -> Content) -> some View {
+        if sizeClass == .compact {
+            NavigationLink { StudentDetailView(student: student) } label: { label() }
+        } else {
+            Button { selected = student } label: { label() }
+        }
+    }
+
     // A student's card: tapping it opens the student; today's lessons sit at the bottom with a
     // circle to tick them done (outside the card's button, so the circle gets its own tap).
     func card(for student: Student) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if sizeClass == .compact {
-                NavigationLink {
-                    StudentDetailView(student: student)
-                } label: {
-                    StudentCard(student: student)
-                }
-            } else {
-                Button {
-                    selected = student
-                } label: {
-                    StudentCard(student: student)
-                }
-            }
+            opener(for: student) { StudentCard(student: student, part: .header) }
             ForEach(StudentCard.todayLessons(for: student)) { lesson in
                 TodayLessonRow(lesson: lesson)
+                    .transition(.asymmetric(insertion: .opacity,
+                                            removal: .move(edge: .trailing).combined(with: .opacity)))
             }
+            opener(for: student) { StudentCard(student: student, part: .next) }
         }
         .foregroundStyle(Theme.ink)
         .card(Theme.color(for: student))
@@ -166,7 +167,9 @@ struct ContentView: View {
 }
 
 struct StudentCard: View {
+    enum Part { case header, next }
     let student: Student
+    var part: Part = .header
 
     // After today: today's lessons have their own rows with a circle.
     var nextLesson: Lesson? {
@@ -177,15 +180,16 @@ struct StudentCard: View {
             .first
     }
 
-    // Lessons dated today, ticked or not.
+    // Today's lessons still to tick (a ticked one slides away).
     static func todayLessons(for student: Student) -> [Lesson] {
         student.lessons
-            .filter { Calendar.current.isDateInToday($0.date) }
+            .filter { $0.isUpcoming && Calendar.current.isDateInToday($0.date) }
             .sorted { $0.date < $1.date }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if part == .header {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(student.name)
@@ -195,7 +199,9 @@ struct StudentCard: View {
                         .foregroundStyle(Theme.secondaryText)
                 }
             }
+            }
 
+            if part == .next {
             VStack(alignment: .leading, spacing: 6) {
                 if let nextLesson {
                     Text("\(nextLesson.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(nextLesson.date.formatted(date: .omitted, time: .shortened))")
@@ -218,6 +224,7 @@ struct StudentCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
             .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
         }
         .foregroundStyle(Theme.ink)
         .frame(maxWidth: .infinity, alignment: .leading)

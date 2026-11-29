@@ -1,29 +1,31 @@
 import SwiftUI
 import SwiftData
 
-// Today's lesson on a student's card: a circle to tick it done (which asks for quick feedback),
-// and a long press for Moved or Cancelled.
+// Today's lesson on a student's card: tap the circle, give quick feedback, and the row ticks
+// and slides away. Long press for Moved or Cancelled.
 struct TodayLessonRow: View {
     let lesson: Lesson
     @State private var showingDone = false
     @State private var moving = false
     @State private var cancelling = false
-
-    var done: Bool { lesson.isTaught }
+    @State private var ticked = false
+    @State private var pending: LessonFeedback?
 
     var body: some View {
         HStack(spacing: 6) {
             Button {
-                if !done { showingDone = true }
+                if !ticked { showingDone = true }
             } label: {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(done ? Theme.ink : Theme.secondaryText)
+                    .foregroundStyle(ticked ? Theme.ink : Theme.secondaryText)
+                    .contentTransition(.symbolEffect(.replace))
+                    .scaleEffect(ticked ? 1.15 : 1)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(done ? "Lesson done" : "Mark lesson done")
+            .accessibilityLabel("Mark lesson done")
             VStack(alignment: .leading, spacing: 2) {
                 Text("Today · \(lesson.date.formatted(date: .omitted, time: .shortened))")
                     .font(.rounded(.caption, .bold))
@@ -31,8 +33,8 @@ struct TodayLessonRow: View {
                     .textCase(.uppercase)
                 Text(lesson.topic)
                     .font(.rounded(.subheadline, .bold))
-                    .strikethrough(done)
-                    .foregroundStyle(done ? Theme.secondaryText : Theme.ink)
+                    .strikethrough(ticked)
+                    .foregroundStyle(ticked ? Theme.secondaryText : Theme.ink)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -43,14 +45,25 @@ struct TodayLessonRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.white.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contextMenu {
-            if !done {
-                Button("Moved to another day", systemImage: "calendar") { moving = true }
-                Button("Cancelled", systemImage: "xmark.circle", role: .destructive) { cancelling = true }
-            }
+            Button("Moved to another day", systemImage: "calendar") { moving = true }
+            Button("Cancelled", systemImage: "xmark.circle", role: .destructive) { cancelling = true }
         }
-        .sheet(isPresented: $showingDone) { LessonDoneSheet(lesson: lesson) }
+        .sheet(isPresented: $showingDone, onDismiss: finish) {
+            LessonDoneSheet(lesson: lesson) { pending = $0 }
+        }
         .sheet(isPresented: $moving) { MoveLessonSheet(lesson: lesson) }
         .cancelAlert(for: lesson, isPresented: $cancelling)
+    }
+
+    // After Save: the circle fills, then the row slides off to the right as the lesson is ticked.
+    func finish() {
+        guard let feedback = pending else { return }
+        pending = nil
+        withAnimation(.spring(duration: 0.3, bounce: 0.4)) { ticked = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.easeIn(duration: 0.35)) { feedback.apply(to: lesson) }
+        }
     }
 }
 
@@ -136,8 +149,28 @@ struct CancelLessonAlert: ViewModifier {
 
 // Quick feedback when a lesson is ticked done. Save with a note finishes the lesson;
 // without one it waits in Needs a note. The rating and pack feedback tune the next pack.
+// What the tutor picked in the Done sheet.
+struct LessonFeedback {
+    var rating = ""
+    var pack = ""
+    var note = ""
+
+    // Ticks the lesson done. With a note it's finished; without one it waits in Needs a note.
+    func apply(to lesson: Lesson) {
+        lesson.completedOn = Date()
+        if !rating.isEmpty { lesson.rating = rating }
+        if !pack.isEmpty { lesson.packDifficulty = pack }
+        if !note.isEmpty {
+            lesson.note = note
+            lesson.markTaught()
+        }
+    }
+}
+
 struct LessonDoneSheet: View {
     @Bindable var lesson: Lesson
+    // When set, the feedback is handed back instead of saved here (the card's row animates first).
+    var onSave: ((LessonFeedback) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var rating = ""
     @State private var pack = ""
@@ -188,13 +221,8 @@ struct LessonDoneSheet: View {
     }
 
     func save() {
-        lesson.completedOn = Date()
-        if !rating.isEmpty { lesson.rating = rating }
-        if !pack.isEmpty { lesson.packDifficulty = pack }
-        if !trimmedNote.isEmpty {
-            lesson.note = trimmedNote
-            lesson.markTaught()
-        }
+        let feedback = LessonFeedback(rating: rating, pack: pack, note: trimmedNote)
+        if let onSave { onSave(feedback) } else { feedback.apply(to: lesson) }
         dismiss()
     }
 }
