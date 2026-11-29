@@ -445,7 +445,23 @@ enum WorksheetGenerator {
     }
 
     // Claude sometimes wraps JSON in ```json fences or adds a sentence. Keep only the {...} part.
-    static func decode<T: Decodable>(_ type: T.Type, from reply: String, step: String) throws -> T {
+    // salvage: if the reply was cut off, keep every block and answer that came through whole
+    // (for designed parts, where a long reply can hit the length limit).
+    static func decode<T: Decodable>(_ type: T.Type, from reply: String, step: String, salvage: Bool = false) throws -> T {
+        if let value = parse(T.self, reply) { return value }
+        // A stray backslash (\d, \s, \') makes the whole reply unreadable: double the ones that
+        // don't start a real JSON escape, and try again.
+        let cleaned = reply.replacingOccurrences(of: #"(?<!\\)\\(?![\\"/bfnrtu])"#, with: #"\\\\"#,
+                                                 options: .regularExpression)
+        if cleaned != reply, let value = parse(T.self, cleaned) { return value }
+        if salvage, let start = cleaned.firstIndex(of: "{"),
+           let closed = JSONRepair.closeTruncated(String(cleaned[start...])),
+           let part = try? JSONDecoder().decode(T.self, from: Data(closed.utf8)) {
+            #if DEBUG
+            print("⚠️ \(step): the reply was cut off; kept everything up to the last whole piece")
+            #endif
+            return part
+        }
         guard let start = reply.firstIndex(of: "{"),
               let end = reply.lastIndex(of: "}") else {
             #if DEBUG
@@ -463,5 +479,48 @@ enum WorksheetGenerator {
             #endif
             throw GeneratorError.unreadableReply(step)
         }
+    }
+}
+
+// MARK: -
+
+extension WorksheetGenerator {
+    static func parse<T: Decodable>(_ type: T.Type, _ reply: String) -> T? {
+        guard let start = reply.firstIndex(of: "{"), let end = reply.lastIndex(of: "}"), start < end else { return nil }
+        return try? JSONDecoder().decode(T.self, from: Data(reply[start...end].utf8))
+    }
+}
+
+// Closes a JSON reply that was cut off mid-way: cuts back to just after the last complete
+// object or array, then adds the missing closing brackets. nil if the reply wasn't cut off.
+nonisolated enum JSONRepair {
+    static func closeTruncated(_ json: String) -> String? {
+        var stack: [Character] = []
+        var inString = false, escaped = false
+        var safe: (end: String.Index, stack: [Character])?
+        var index = json.startIndex
+        while index < json.endIndex {
+            let c = json[index]
+            if inString {
+                if escaped { escaped = false }
+                else if c == "\\" { escaped = true }
+                else if c == "\"" { inString = false }
+            } else {
+                switch c {
+                case "\"": inString = true
+                case "{", "[": stack.append(c)
+                case "}", "]":
+                    guard !stack.isEmpty else { return nil }
+                    stack.removeLast()
+                    if stack.isEmpty { return nil }               // already whole
+                    safe = (json.index(after: index), stack)
+                default: break
+                }
+            }
+            index = json.index(after: index)
+        }
+        guard !stack.isEmpty, let safe else { return nil }
+        let closers = safe.stack.reversed().map { $0 == "{" ? "}" : "]" }.joined()
+        return String(json[..<safe.end]) + closers
     }
 }

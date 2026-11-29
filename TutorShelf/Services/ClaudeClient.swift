@@ -64,6 +64,7 @@ enum ClaudeClient {
         }
         let content: [Block]
         let usage: Usage?
+        let stop_reason: String?
     }
 
     static func ask(system: String, prompt: String, maxTokens: Int = 1500, timeout: TimeInterval = 60,
@@ -99,6 +100,11 @@ enum ClaudeClient {
         print("⏱ \(label): \(Stopwatch.seconds(since: started)) · \(usage?.output_tokens ?? 0) written · \(usage?.cache_read_input_tokens ?? 0) from cache · \(usage?.input_tokens ?? 0) new")
         #endif
 
+        #if DEBUG
+        if reply.stop_reason == "max_tokens" {
+            print("⚠️ \(label): the reply was cut off at \(maxTokens) tokens")
+        }
+        #endif
         let text = reply.content.compactMap { $0.text }.joined()
         guard !text.isEmpty else { throw ClaudeError.badResponse("Empty reply") }
         return text

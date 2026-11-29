@@ -173,6 +173,10 @@ nonisolated enum EngineV2Check {
                                       && friends.first == "dog" && friends.contains("bunny") && friends.count >= 4
                                       && sporty == ["soccer"],
                                   detail: "\(cute ?? "none"), \(friends), \(sporty)"))
+        // A designed part cut off mid-reply keeps its whole blocks.
+        let cut = JSONRepair.closeTruncated(#"{"title":"T","blocks":[{"html":"<p>a</p>"},{"html":"<p>b"#)
+        checks.append(EngineCheck(name: "Cut-off reply keeps whole blocks",
+                                  passed: cut == #"{"title":"T","blocks":[{"html":"<p>a</p>"}]}"#, detail: cut ?? "nil"))
         return checks + runM6()
     }
 
