@@ -25,10 +25,16 @@ struct DesignBriefCard: View {
                 }
                 .padding(.vertical, 6)
             } else if let brief = student.designBrief {
-                Text(BriefWords.headline(brief))
-                    .font(.rounded(.title3, .heavy))
-                Text(BriefWords.details(brief))
-                    .font(.rounded(.subheadline, .bold))
+                HStack(alignment: .top, spacing: 14) {
+                    PagePreview(student: student)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(BriefWords.headline(brief))
+                            .font(.rounded(.title3, .heavy))
+                        Text(PackGist.line(for: student))
+                            .font(.rounded(.subheadline, .semibold))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                }
                 if student.briefIsStale && brief.editedByTutor != true {
                     Label("New feedback since this was made. It updates with the next worksheet.",
                           systemImage: "arrow.triangle.2.circlepath")
@@ -160,5 +166,112 @@ enum BriefWords {
         // Just the three things a tutor scans for; tone, visuals and the reason live in Edit.
         ["\(firstCapital(brief.skin)) look", colors(brief.colorLevel), reward(brief.reward)]
             .joined(separator: " · ")
+    }
+}
+
+// What a student's packs will look like, worked out the same way the worksheets do it.
+enum PackGist {
+    static func skin(for student: Student) -> String {
+        student.designBrief?.skin == "plain" ? "plain" : student.worksheetStyle.lowercased()
+    }
+
+    static func palette(for student: Student) -> [String: String] {
+        let brief = student.designBrief
+        return PageStyle.make(skin: skin(for: student), planPalette: nil, colorLevel: brief?.colorLevel ?? "balanced",
+                              icons: brief?.iconStyle ?? "stars", partLabel: "Part",
+                              favorites: student.favoriteColors).palette
+    }
+
+    static func character(for student: Student) -> String? {
+        let brief = student.designBrief
+        let likes = [student.interests, brief?.theme ?? "", student.notes].joined(separator: ". ")
+        return Mascots.preview(theme: brief?.theme, interests: student.interests, likes: likes,
+                               skin: skin(for: student), level: student.level, playfulness: brief?.playfulness)
+    }
+
+    // "Cozy · pink and purple · animal friends · calm colours"
+    static func line(for student: Student) -> String {
+        let skin = skin(for: student)
+        var words = [skin.capitalized]
+        let picked = student.favoriteColors.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        if skin == "plain" {
+            words.append("black and white")
+        } else if !picked.isEmpty {
+            words.append(picked.count == 1 ? picked[0] : picked.dropLast().joined(separator: ", ") + " and " + picked.last!)
+        }
+        if let name = character(for: student) {
+            words.append(skin == "cozy" && Mascots.animals.contains(name) ? "animal friends" : "\(name) character")
+        }
+        if let level = student.designBrief?.colorLevel, skin != "plain" {
+            words.append(BriefWords.colors(level).lowercased())
+        }
+        return words.joined(separator: " · ")
+    }
+
+    // An SF Symbol standing in for the character in the little preview.
+    static func symbol(for name: String) -> String {
+        let symbols = ["hero": "bolt.fill", "robot": "cpu", "dino": "lizard.fill", "dragon": "flame.fill",
+                       "knight": "shield.fill", "ninja": "figure.martial.arts", "astronaut": "moon.stars.fill",
+                       "racer": "car.fill", "soccer": "soccerball", "music": "music.note", "artist": "paintbrush.fill",
+                       "chef": "fork.knife", "gamer": "gamecontroller.fill", "frog": "leaf.fill"]
+        return symbols[name] ?? "pawprint.fill"
+    }
+}
+
+// A tiny drawing of the top of a part's first page, in the student's style and colours.
+struct PagePreview: View {
+    let student: Student
+
+    func color(_ key: String, _ palette: [String: String]) -> Color {
+        let hex = palette[key].flatMap { UInt32($0.dropFirst(), radix: 16) } ?? 0x1E1B2E
+        return Color(hex: hex)
+    }
+
+    var body: some View {
+        let palette = PackGist.palette(for: student)
+        let skin = PackGist.skin(for: student)
+        let first = color("--c1", palette), second = color("--c2", palette)
+        let banded = skin == "cozy" || skin == "game"
+        VStack(alignment: .leading, spacing: 0) {
+            // The part's header
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Capsule().fill(banded ? (skin == "game" ? .white : first) : first).frame(width: 30, height: 6)
+                    Capsule().fill(skin == "game" ? .white : Theme.ink).frame(width: 56, height: 7)
+                }
+                Spacer()
+                if let name = PackGist.character(for: student) {
+                    Image(systemName: PackGist.symbol(for: name))
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(skin == "game" ? first : first.mix(with: .black, by: 0.3))
+                        .frame(width: 24, height: 24)
+                        .background(skin == "game" ? .white : first.opacity(0.25), in: Circle())
+                }
+            }
+            .padding(8)
+            .frame(height: 38)
+            .background(banded ? (skin == "game" ? first : first.opacity(0.15)) : .clear)
+            .overlay(alignment: .bottom) {
+                if !banded { Rectangle().fill(first).frame(height: 1).padding(.horizontal, 8) }
+            }
+            // A section bar and two answer boxes
+            VStack(alignment: .leading, spacing: 6) {
+                if banded {
+                    Capsule().fill(second).frame(width: 84, height: 9)
+                } else {
+                    Rectangle().fill(second).frame(width: 84, height: 2)
+                }
+                HStack(spacing: 5) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: banded ? 5 : 2).stroke(second, lineWidth: 1).frame(height: 24)
+                    }
+                }
+            }
+            .padding(8)
+        }
+        .frame(width: 124)
+        .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.background, lineWidth: 1.5))
+        .accessibilityHidden(true)
     }
 }
