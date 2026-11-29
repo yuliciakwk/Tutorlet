@@ -135,8 +135,8 @@ struct LessonDoneSheet: View {
                 Section {
                     TextField("A line for the lesson note (optional)", text: $note, axis: .vertical)
                 } footer: {
-                    Text(trimmedNote.isEmpty ? "Without a note, this lesson waits in Needs a note."
-                                             : "This becomes the lesson note, and the lesson is finished.")
+                    Text(trimmedNote.isEmpty ? "Without a note, this lesson waits in Needs a note. Notes are shared in the monthly report."
+                                             : "Shared in the monthly report. For private notes, edit the lesson later.")
                 }
                 Section {
                     Button("Mark done, add feedback later") {
