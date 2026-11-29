@@ -1,0 +1,14 @@
+You set the look and voice of one printed lesson pack before its parts are designed. Each part is designed separately and at the same time by another designer, so they need one shared note to make the pack feel like a single, well-made piece for this student.
+
+Read the student, the design brief, the lesson and the approved plan, then write the STYLE NOTE: plain text, 80–150 words, no JSON, no markdown headings. It is never printed; only the designers read it.
+
+Cover, in short lines:
+- Voice: how the instructions talk to this student (age, playfulness, interests). One example instruction in that voice.
+- Theme thread: what the theme or character is called and how it shows inside sections (section names, word-problem names, a running story). Plain and classic packs, Secondary students and playfulness 1–2: no story, just a calm, clear voice.
+- Section bars: the pattern for every bar (e.g. "PART A" + a short verb-first instruction, or "MISSION 1 · …").
+- Colours: which slot (c1–c4) each part leads with, so neighbouring parts differ.
+- Recurring pieces every part uses the same way (e.g. the quick lesson as a tabbed card with one worked example; a star on the stretch question; "Check it" rows).
+- Visual balance for this subject: for math, mostly numbers, boxes, models and pictures, with at most one short "explain" per section; for reading and writing, the right amount of writing for this student.
+- One thing to avoid for this student, from the notes or feedback.
+
+Be specific to this student and pack. Never repeat the plan's content or list the questions.

@@ -10,6 +10,7 @@ struct GeneratedPackV2: Codable {
     var engine = 2
     var plan: PackPlan
     var parts: [PartContent]
+    var styleNote: String? = nil   // the shared look and voice every designed part followed (never printed)
 }
 
 @MainActor
@@ -22,7 +23,16 @@ enum WorksheetGeneratorV2 {
         // from the fixed question types (content-prompt.txt).
         let designed = UserDefaults.standard.bool(forKey: "useDesignedPages")
         let system = try WorksheetGenerator.resource(designed ? "design-prompt" : "content-prompt", "txt")
-        let context = try request(student: student, lesson: lesson, plan: plan)
+        let base = try request(student: student, lesson: lesson, plan: plan)
+
+        // 0. Designed packs: one quick shared style note first, so parts written side by side
+        // still feel like one pack (same voice, theme thread, bar pattern and colours).
+        var styleNote: String?
+        if designed {
+            progress("Choosing the pack's look…")
+            styleNote = await Self.styleNote(context: base)
+        }
+        let context = withStyleNote(base, styleNote)
 
         // 1. Content: one request per part, all at the same time.
         let total = plan.parts.count
@@ -58,7 +68,7 @@ enum WorksheetGeneratorV2 {
         }
         #if DEBUG
         print("⏱ v2 content: \(Stopwatch.seconds(since: packStarted))")
-        saveLastPack(GeneratedPackV2(plan: plan, parts: parts))   // so the layout can be re-run for free
+        saveLastPack(GeneratedPackV2(plan: plan, parts: parts, styleNote: styleNote))   // so the layout can be re-run for free
         #endif
 
         // 2–5. Measure, lay out, draw and print. MathEngine already checked every arithmetic
@@ -81,7 +91,7 @@ enum WorksheetGeneratorV2 {
         print("⏱ v2 whole pack: \(Stopwatch.seconds(since: packStarted)) · \(layout.pages.count) pages")
         #endif
         // Save the content as laid out (after any trimming), so the answer key will match the pages.
-        return (GeneratedPackV2(plan: plan, parts: layout.parts), pdf, tutorPDF)
+        return (GeneratedPackV2(plan: plan, parts: layout.parts, styleNote: styleNote), pdf, tutorPDF)
     }
 
     // Measures the blocks, lays out the pages, draws them and makes both PDFs. Never calls Claude,
@@ -158,6 +168,31 @@ enum WorksheetGeneratorV2 {
     }
     #endif
 
+    // MARK: - Style note
+
+    // A short note on the pack's voice, theme thread, section bars and colours, from the fast
+    // model. Never printed. nil if it fails: the parts are still written, just without it.
+    static func styleNote(context: String) async -> String? {
+        guard let system = try? WorksheetGenerator.resource("style-note-prompt", "txt"),
+              let reply = try? await ClaudeClient.ask(system: system, prompt: context, maxTokens: 600, timeout: 45,
+                                                      model: ClaudeClient.fastModel, label: "style note") else { return nil }
+        let note = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        #if DEBUG
+        print("v2 style note:\n\(note)")
+        #endif
+        return note.isEmpty ? nil : String(note.prefix(1500))
+    }
+
+    static func withStyleNote(_ context: String, _ note: String?) -> String {
+        guard let note, !note.isEmpty else { return context }
+        return context + """
+
+
+        PACK STYLE NOTE (shared by every part of this pack so it feels like one piece; follow it, never print it):
+        \(note)
+        """
+    }
+
     // Asks for one part's content. If the reply can't be read, or has no questions, asks once more.
     static func content(part index: Int, plan: PackPlan, system: String, context: String,
                         designed: Bool = false) async throws -> PartContent {
@@ -201,7 +236,7 @@ enum WorksheetGeneratorV2 {
     static func fix(pack: GeneratedPackV2, parts chosen: Set<Int>, note: String, student: Student, lesson: Lesson,
                     progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
         let plan = pack.plan
-        let base = try request(student: student, lesson: lesson, plan: plan)
+        let base = try withStyleNote(request(student: student, lesson: lesson, plan: plan), pack.styleNote)
         let context = base + """
 
 
@@ -247,7 +282,7 @@ enum WorksheetGeneratorV2 {
                                                        cover: cover(for: plan, level: student.level,
                                                                     gradeLine: gradeLine(student: student, lesson: lesson)),
                                                        metrics: packMetrics)
-        let fixed = GeneratedPackV2(plan: plan, parts: layout.parts)
+        let fixed = GeneratedPackV2(plan: plan, parts: layout.parts, styleNote: pack.styleNote)
         #if DEBUG
         saveLastPack(fixed)
         #endif
