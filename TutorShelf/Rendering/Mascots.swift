@@ -54,22 +54,31 @@ nonisolated enum Mascots {
                           "car": "racer", "rocket": "astronaut"]
 
     // The character's name for this pack, or nil for none.
-    static func name(plan: PackPlan, brief: DesignBrief?, interests: String, skin: String, level: String) -> String? {
+    // `likes` is everything the tutor wrote about what the student likes (interests, the brief's
+    // theme, notes): it decides whether an older student asked for cute animals.
+    static func name(plan: PackPlan, brief: DesignBrief?, interests: String, likes: String? = nil,
+                     skin: String, level: String) -> String? {
+        let likes = likes ?? interests
         guard skin == "cozy" || skin == "game", level != "Secondary" else { return nil }
         if let brief, brief.playfulness <= 2 { return nil }
         let older = level == "Intermediate"
         if var chosen = plan.mascot?.lowercased().trimmingCharacters(in: .whitespaces) {
             chosen = renamed[chosen] ?? chosen
             if chosen == "none" { return nil }
-            if library[chosen] != nil, !(older && littleKid.contains(chosen) && !asked(for: chosen, in: interests)) {
+            if library[chosen] != nil, !(older && littleKid.contains(chosen) && !asked(for: chosen, in: likes)) {
                 return chosen
             }
         }
         for text in [brief?.theme, plan.theme, interests].compactMap({ $0 }) {
-            if let match = match(text, skipping: older && !wantsCute(interests) ? ["cute"] : []) {
-                if older && littleKid.contains(match) && !asked(for: match, in: interests) { continue }
+            if let match = match(text, skipping: older && !wantsCute(likes) ? ["cute"] : []) {
+                if older && littleKid.contains(match) && !asked(for: match, in: likes) { continue }
                 return match
             }
+        }
+        // Said anywhere that they like animals or cute things: a cute animal friend.
+        if wantsCute(likes) {
+            if let animal = match(likes), animals.contains(animal) { return animal }
+            return "bunny"
         }
         return nil
     }

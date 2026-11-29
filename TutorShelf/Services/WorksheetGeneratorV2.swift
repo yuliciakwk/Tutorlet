@@ -413,11 +413,13 @@ enum WorksheetGeneratorV2 {
                                        colorLevel: brief?.colorLevel ?? "balanced",
                                        icons: brief?.iconStyle ?? "stars",
                                        partLabel: plan.partLabel ?? "Part")
-        let mascotName = Mascots.name(plan: plan, brief: brief, interests: student.interests,
+        // What the student likes, wherever the tutor wrote it: interests, the brief's theme, notes.
+        let likes = [student.interests, brief?.theme ?? "", student.notes].joined(separator: ". ")
+        let mascotName = Mascots.name(plan: plan, brief: brief, interests: student.interests, likes: likes,
                                       skin: metrics.style.skin, level: student.level)
         metrics.style.mascot = Mascots.svg(mascotName, skin: metrics.style.skin)
         if metrics.style.skin == "cozy" {
-            metrics.style.partMascots = Mascots.friends(main: mascotName, interests: student.interests, level: student.level)
+            metrics.style.partMascots = Mascots.friends(main: mascotName, interests: likes, level: student.level)
                 .compactMap { Mascots.svg($0, skin: "cozy") }
         }
         // Roomier pages, reading support, and for a student who gets anxious with tests no clock
