@@ -128,3 +128,10 @@
 .ring svg { width: 60px; height: 60px; margin: 0; }
 .cert2 .medal { align-items: center; }
 .cert2 .medal > svg { width: 132px; height: 132px; }
+
+/* A designed piece fills the height the app gives it: its top element stretches, so a row of
+   cards gets taller together (grid rows stretch by default) instead of leaving a gap below. */
+.blk-dz { display: flex; flex-direction: column; }
+.blk-dz > .dz { flex: 1 1 auto; display: flex; flex-direction: column; }
+.blk-dz > .dz > * { flex: 1 1 auto; }
+.blk-dz > .dz > .k-bar { flex: none; }

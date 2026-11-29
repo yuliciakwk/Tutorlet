@@ -53,6 +53,7 @@ nonisolated struct BlockMetrics: Equatable {
     var maxExtraGap = 48.0            // then questions spread apart by up to this much
     var comfortableGap = 18.0         // beyond this, spare room becomes a "Working space" box instead
     var bandHeight = 92.0             // game and cozy: the coloured band at the top of a part
+    var designedGrowth = 48.0         // how much a designed piece with no growing spaces can stretch
     var tightGap = 7.0                // spacing when squeezing a part onto fewer pages
     var squeezeScales = [0.94, 0.88]  // how far a squeezed page may shrink, gentlest first
     var sparsePage = 0.6              // a last page less full than this gets squeezed or trimmed
@@ -269,7 +270,11 @@ nonisolated struct BlockMetrics: Equatable {
     func growRoom(_ kind: PageBlock.Kind) -> Double {
         switch kind {
         case .question(_, .word), .workSums: return maxWorkGrowth
+        // Designed pieces: their writing lines and boxes grow; every other piece (except headings)
+        // can grow a little too, which stretches its cards (see .blk-dz in toolkit.css).
+        case .designed(let block) where block.keep: return 0
         case .designed(let block) where block.grow > 0: return maxWorkGrowth * Double(min(block.grow, 2))
+        case .designed: return designedGrowth
         case .question(_, .written): return Double(maxExtraLines) * writingLine
         default: return 0
         }
@@ -705,6 +710,7 @@ nonisolated enum Paginator {
         let hasQuestions = page.blocks.contains {
             switch $0.kind { case .sums, .workSums, .designed: return true; default: return false }
         }
+        let designedPage = page.blocks.contains { if case .designed = $0.kind { return true } else { return false } }
         if hasQuestions, spare > max(spots, 1) * metrics.comfortableGap {
             let at = page.blocks.lastIndex { if case .scoreStrip = $0.kind { return true } else { return false } }
                 ?? page.blocks.endIndex
@@ -712,7 +718,7 @@ nonisolated enum Paginator {
             spots = Double(page.blocks.indices.filter { page.spreadsAbove($0) }.count)
             let extra = metrics.comfortableGap
             let height = spare - page.gap - extra * spots
-            if height >= 60 {
+            if height >= (designedPage ? 36 : 60) {
                 page.blocks[at] = PageBlock(.scratch(height: height), metrics: metrics)
                 page.usedHeight += page.gap + height
                 spare -= page.gap + height
@@ -723,8 +729,9 @@ nonisolated enum Paginator {
         }
 
         if spots > 0, spare > 0 {
-            // Up to twice the usual limit, so the page still reaches the bottom.
-            let extra = min(spare / spots, metrics.maxExtraGap * 2)
+            // Up to twice the usual limit, so the page still reaches the bottom. Designed pages
+            // never get big gaps: their pieces have stretched already, so gaps stay small.
+            let extra = min(spare / spots, designedPage ? metrics.comfortableGap : metrics.maxExtraGap * 2)
             page.extraSpace = extra
             page.usedHeight += extra * spots
         }

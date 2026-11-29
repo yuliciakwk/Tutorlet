@@ -72,6 +72,7 @@ nonisolated enum BlockRenderer {
             var kind = "blk"
             if case .scoreStrip = block.kind { kind += " blk-score" }      // sits at the bottom of the page
             if case .header = block.kind, metrics.style.banded { kind += " blk-band" }
+            if case .designed = block.kind { kind += " blk-dz" }           // stretches to fill its height
             var style = "min-height:\(px(block.height))"
             // A designed piece that grew: each of its growing spaces gets an equal share.
             if case .designed(let designed) = block.kind, designed.grow > 0, block.stretch > 0 {

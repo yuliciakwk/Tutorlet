@@ -22,7 +22,7 @@ Reply with ONE JSON object and nothing else (no markdown fences, no text before 
   "css": ""
 }
 
-- "blocks": the part from top to bottom. A block is one piece that must stay whole on one page: a section bar, a card, a row of cards, a passage, a quick lesson. Keep each block under about 380px tall; split a long section into several blocks (one row of cards per block is ideal).
+- "blocks": the part from top to bottom. A block is one piece that must stay whole on one page. Keep blocks SMALL: one section bar, one quick lesson, one passage, one question, or ONE ROW of cards per block (never a whole section or a whole grid of several rows in one block), each under about 250px tall. Small blocks let the app fill every page without gaps.
 - "keep": true on a section bar (or any heading) so it stays on the same page as the block after it.
 - "grow": how many growing spaces the block has, stacked top to bottom (usually 0 or 1). A growing space is a work, drawing or writing area with class "grow" and its smallest height in style="--gh:80px". Spaces side by side in one row count as 1.
 - "answers": one entry per numbered question, in order, n = 1, 2, 3… through the part. "answer" is short (a number, word or phrase; "Answers will vary" for open questions). Add "check" with the calculation whenever the answer comes from one ("3 × 4", "(63 × 0.7) + (65 × 0.3)"): the app works it out and warns the tutor if it disagrees.
