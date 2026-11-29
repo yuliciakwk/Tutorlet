@@ -120,6 +120,9 @@
 /* Spaces that grow to fill the page: class "grow" plus style="--gh: 80px" (its smallest height) */
 .dz .grow, .dz .k-work, .dz .k-draw { height: calc(var(--gh, 80px) + var(--grow, 0px)); }
 .dz .k-lines { height: calc(var(--n, 2) * var(--write-line) + var(--grow, 0px)); }
+/* Math packs: writing lines keep their size; work boxes and pictures take the spare room */
+.math .dz .k-lines { height: calc(var(--n, 2) * var(--write-line)); }
+.math .blk-dz > .dz > .k-lines, .math .blk-dz .k-lines { flex: none; }
 
 /* Character heads (mascot-heads.json): centred in their circles */
 .cv-char { align-items: center; }

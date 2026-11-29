@@ -56,12 +56,15 @@ nonisolated struct DesignedBlock: Codable, Equatable {
         // Not marked? Count the spaces that can grow: writing lines, work and drawing areas, and
         // anything with class "grow". Each gets an equal share, so the block never grows more
         // than the app planned, whether they sit side by side or one under another.
-        if grow == 0 {
-            let pattern = #"class="[^"]*\b(grow|k-lines|k-work|k-draw)\b"#
-            grow = (try? NSRegularExpression(pattern: pattern))?
-                .numberOfMatches(in: html, range: NSRange(html.startIndex..., in: html)) ?? 0
-        }
+        if grow == 0 { grow = Self.growSpaces(in: html) }
         self.init(html: html, grow: max(0, min(grow, 4)), keep: (try? c.decode(Bool.self, forKey: .keep)) ?? false)
+    }
+
+    // How many spaces in the HTML can grow. `writing: false` (math packs) leaves writing lines out.
+    static func growSpaces(in html: String, writing: Bool = true) -> Int {
+        let pattern = writing ? #"class="[^"]*\b(grow|k-lines|k-work|k-draw)\b"# : #"class="[^"]*\b(grow|k-work|k-draw)\b"#
+        return (try? NSRegularExpression(pattern: pattern))?
+            .numberOfMatches(in: html, range: NSRange(html.startIndex..., in: html)) ?? 0
     }
 }
 

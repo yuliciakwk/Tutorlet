@@ -49,6 +49,7 @@ enum WorksheetGeneratorV2 {
         }
         var packMetrics = metrics(for: student, plan: plan)
         packMetrics.style.scratchLabel = mathLesson ? "Working space" : "Notes"
+        packMetrics.style.math = mathLesson
 
         // Designed parts whose last page is under-filled get more questions before anything else.
         if designed {
@@ -95,6 +96,14 @@ enum WorksheetGeneratorV2 {
         let parts = rawParts.map { part in
             var part = part
             part.title = partTitle(part.title)
+            // Math stays visual: spare room goes to work boxes and pictures, never more writing lines.
+            if base.style.math, let blocks = part.designed {
+                part.designed = blocks.map { block in
+                    var block = block
+                    block.grow = min(DesignedBlock.growSpaces(in: block.html, writing: false), 4)
+                    return block
+                }
+            }
             return part
         }
         // The toolkit plus any CSS Claude wrote for its designed parts.
@@ -224,6 +233,7 @@ enum WorksheetGeneratorV2 {
         }
         var packMetrics = metrics(for: student, plan: plan)
         packMetrics.style.scratchLabel = mathLesson ? "Working space" : "Notes"
+        packMetrics.style.math = mathLesson
         if parts.contains(where: \.isDesigned) {
             let system = try WorksheetGenerator.resource("design-prompt", "txt")
             let rewritten = await topUp(indices.map { parts[$0] }, plan: plan, system: system, context: context,
