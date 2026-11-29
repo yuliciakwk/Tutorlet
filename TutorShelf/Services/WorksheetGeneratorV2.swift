@@ -174,7 +174,7 @@ enum WorksheetGeneratorV2 {
     // model. Never printed. nil if it fails: the parts are still written, just without it.
     static func styleNote(context: String) async -> String? {
         guard let system = try? WorksheetGenerator.resource("style-note-prompt", "txt"),
-              let reply = try? await ClaudeClient.ask(system: system, prompt: context, maxTokens: 600, timeout: 45,
+              let reply = try? await ClaudeClient.ask(system: system, prompt: context, maxTokens: 1000, timeout: 45,
                                                       model: ClaudeClient.fastModel, label: "style note") else { return nil }
         let note = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         #if DEBUG

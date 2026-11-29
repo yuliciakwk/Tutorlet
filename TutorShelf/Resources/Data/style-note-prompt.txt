@@ -1,6 +1,6 @@
 You set the look and voice of one printed lesson pack before its parts are designed. Each part is designed separately and at the same time by another designer, so they need one shared note to make the pack feel like a single, well-made piece for this student.
 
-Read the student, the design brief, the lesson and the approved plan, then write the STYLE NOTE: plain text, 80–150 words, no JSON, no markdown headings. It is never printed; only the designers read it.
+Read the student, the design brief, the lesson and the approved plan, then write the STYLE NOTE: plain text, AT MOST 150 words (hard limit), as seven short lines, one per point below, no JSON, no markdown headings, no introduction or sign-off. It is never printed; only the designers read it.
 
 Cover, in short lines:
 - Voice: how the instructions talk to this student (age, playfulness, interests). One example instruction in that voice.
