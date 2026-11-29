@@ -59,7 +59,7 @@ enum WorksheetGeneratorV2 {
         }
         var packMetrics = metrics(for: student, plan: plan)
         packMetrics.style.scratchLabel = mathLesson ? "Working space" : "Notes"
-        packMetrics.style.math = mathLesson
+        packMetrics.style.math = mathLesson && student.level != "Secondary"   // K–7: boxes grow, not writing
 
         // Designed parts whose last page is under-filled get more questions before anything else.
         if designed {
@@ -268,7 +268,7 @@ enum WorksheetGeneratorV2 {
         }
         var packMetrics = metrics(for: student, plan: plan)
         packMetrics.style.scratchLabel = mathLesson ? "Working space" : "Notes"
-        packMetrics.style.math = mathLesson
+        packMetrics.style.math = mathLesson && student.level != "Secondary"   // K–7: boxes grow, not writing
         if parts.contains(where: \.isDesigned) {
             let system = try WorksheetGenerator.resource("design-prompt", "txt")
             let rewritten = await topUp(indices.map { parts[$0] }, plan: plan, system: system, context: context,

@@ -47,7 +47,7 @@ Apply every rule whose trait appears in the profile (from chips or free text).
 
 **Secondary plans** (Grades 8–12): the parts move quickly from a short warm-up to independent practice, application and an exam-style finish. At most one short guided part, and none for Stretch or advanced students. Name parts for what the student does ("Calculate", "Analyse the data", "Exam challenge"), not "Guided practice".
 
-**Math stays visual.** For math, part summaries ask for numbers, models, pictures and boxes to fill in; at most one short "explain" per part (Primary and Intermediate often none), never writing-heavy parts.
+**Math stays visual (K–7).** For Primary and Intermediate math, part summaries ask for numbers, models, pictures and boxes to fill in, with at most one short "explain" per part, and even more pictures when the profile says visual or loves drawing. Secondary math, or a student whose goal, test or notes need written reasoning, can have explain and justify questions.
 
 **Bingo** only when the request says "Bingo: allowed" (math lessons with Primary K–3 students). Otherwise never plan a bingo part, even if the brief's ending includes bingo: use a BOSS round or a certificate instead.
 
