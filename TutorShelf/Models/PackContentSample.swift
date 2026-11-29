@@ -164,14 +164,14 @@ nonisolated enum EngineV2Check {
                                   passed: tooBig == nil))
 
         // Characters: a Grade 4–7 student who likes animals or cute things gets the cute animals,
-        // and cozy parts take turns with animal friends.
+        // cozy animal packs take turns with animal friends, and other characters stay put.
         let cute = Mascots.match("Animals and cute things")
-        let friends = Mascots.friends(main: "bunny", interests: "animals, cute things", level: "Intermediate")
+        let friends = Mascots.friends(main: "dog", interests: "animals, cute things", level: "Intermediate")
         let sporty = Mascots.friends(main: "soccer", interests: "soccer", level: "Intermediate")
         checks.append(EngineCheck(name: "Cute animals for an older kid who asks",
-                                  passed: cute == "bunny" && Mascots.asked(for: "bunny", in: "animals, cute things")
-                                      && friends.first == "bunny" && friends.count >= 4
-                                      && sporty.first == "soccer" && !sporty.contains("bunny"),
+                                  passed: cute == "dog" && Mascots.asked(for: "bunny", in: "animals, cute things")
+                                      && friends.first == "dog" && friends.contains("bunny") && friends.count >= 4
+                                      && sporty == ["soccer"],
                                   detail: "\(cute ?? "none"), \(friends), \(sporty)"))
         return checks + runM6()
     }

@@ -31,9 +31,9 @@ nonisolated enum Mascots {
         ("frog", ["frog", "pond", "swamp"]),
         ("chef", ["cooking", "baking", "chef", "food", "kitchen"]),
         ("owl", ["nature", "forest", "owl", "bird", "outdoor", "camping"]),
-        ("dog", ["dog", "puppy", "puppies", "pet"]),
+        ("dog", ["dog", "puppy", "puppies", "animal", "pet"]),
         ("cat", ["cat", "kitten", "kitty"]),
-        ("bunny", ["bunny", "rabbit", "cute", "animal"]),
+        ("bunny", ["bunny", "rabbit", "cute"]),
         ("bear", ["bear", "teddy"]),
     ]
 
@@ -96,10 +96,13 @@ nonisolated enum Mascots {
     }
 
     // Cozy packs: a different animal friend on each part's header, like the Cozy Math Journal.
-    // The pack's own character comes first, then animals the student named, then the rest.
+    // Only when the pack's character is an animal: it comes first, then animals the student
+    // named, then the rest.
     static let animals = ["bunny", "cat", "bear", "dog", "owl", "frog"]
     static func friends(main: String?, interests: String, level: String) -> [String] {
         guard let main else { return [] }
+        // A superhero, robot or ninja pack keeps its own character on every part.
+        guard animals.contains(main) else { return [main] }
         let cuteOK = level == "Primary" || wantsCute(interests)
         let allowed = animals.filter { cuteOK || !littleKid.contains($0) }
         let named = allowed.filter { asked(for: $0, in: interests) }
