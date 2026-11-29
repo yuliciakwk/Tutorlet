@@ -62,14 +62,17 @@ struct WorksheetList: View {
             }
             .buttonStyle(PrimaryButtonStyle())
 
+            #if DEBUG
+            // Test tools while building the app. Debug builds only, folded away; never in the App Store.
+            DisclosureGroup("Developer tools") {
+            VStack(spacing: 10) {
             Button {
                 previewURL = WorksheetPDF.make(pack: .sample, style: student.worksheetStyle, grade: student.grade)
             } label: {
-                Text("Preview sample worksheet").frame(maxWidth: .infinity)
+                Text("Preview old sample worksheet").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
 
-            #if DEBUG
             // Engine v2 check: lays out and draws the sample in the chosen skin, at this student's
             // level, then shows the PDF. No Claude calls.
             Menu {
@@ -122,6 +125,11 @@ struct WorksheetList: View {
                 Text("Re-lay out last v2 pack (free)").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
+            }
+            .padding(.top, 8)
+            }
+            .font(.rounded(.footnote, .bold))
+            .foregroundStyle(Theme.secondaryText)
             #endif
         }
         .fileImporter(isPresented: $showingImporter,

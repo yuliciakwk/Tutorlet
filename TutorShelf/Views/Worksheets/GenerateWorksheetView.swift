@@ -21,8 +21,9 @@ struct GenerateWorksheetView: View {
     @State private var showingTutorCopy = false
     @State private var showingFix = false
     @State private var confirmingExit = false
-    @AppStorage("useEngineV2") private var useEngineV2 = false
-    @AppStorage("useDesignedPages") private var useDesignedPages = false
+    // Every pack uses the new engine with Claude-designed pages (the old engine stays in the code).
+    private let useEngineV2 = true
+    private let useDesignedPages = true
 
     let styles = ["Classic", "Cozy", "Game"]
 
@@ -206,23 +207,6 @@ struct GenerateWorksheetView: View {
                             }
                             .buttonStyle(SecondaryButtonStyle())
                         }
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Toggle("New engine (beta)", isOn: $useEngineV2)
-                                .font(.rounded(.subheadline, .bold))
-                            Text("Faster, with the app checking the math, and a tutor copy with the answer key. Plain pages for now: no cover or pictures yet.")
-                                .font(.rounded(.footnote, .medium))
-                                .foregroundStyle(Theme.secondaryText)
-                            if useEngineV2 {
-                                Toggle("Claude designs the pages (beta)", isOn: $useDesignedPages)
-                                    .font(.rounded(.subheadline, .bold))
-                                    .padding(.top, 6)
-                                Text("Each part is designed for this student, like your best v1 packs. Takes 2–3 minutes.")
-                                    .font(.rounded(.footnote, .medium))
-                                    .foregroundStyle(Theme.secondaryText)
-                            }
-                        }
-                        .padding(.vertical, 4)
 
                         Button {
                             Task { await writePages(plan) }

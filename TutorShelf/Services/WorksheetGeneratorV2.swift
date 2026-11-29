@@ -19,9 +19,9 @@ enum WorksheetGeneratorV2 {
     static func write(plan: PackPlan, student: Student, lesson: Lesson,
                       progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
         let packStarted = ContinuousClock.now
-        // Beta: Claude designs each part's pages itself (design-prompt.txt), instead of picking
-        // from the fixed question types (content-prompt.txt).
-        let designed = UserDefaults.standard.bool(forKey: "useDesignedPages")
+        // Claude designs each part's pages itself (design-prompt.txt). The fixed question types
+        // (content-prompt.txt) are kept for quick fixes to packs made before this.
+        let designed = true   // was the "Claude designs the pages" beta switch; now always on
         let system = try WorksheetGenerator.resource(designed ? "design-prompt" : "content-prompt", "txt")
         let base = try request(student: student, lesson: lesson, plan: plan)
 
