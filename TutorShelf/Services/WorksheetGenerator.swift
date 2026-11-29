@@ -15,6 +15,7 @@ struct PackPlan: Codable {
     var parts: [GeneratedPart]
     var mascot: String?            // engine v2: the character's name from mascots.json, or "none"
     var coverWords: CoverWords?    // engine v2: the themed words on the title page
+    var check: String?             // one line for the tutor: focus split and level, e.g. "Grammar 60% · Reading 40% · Grade 3, one step harder"
 }
 
 // Engine v2: the title page's themed words ("Ninja name", "My belt chart"…). All optional.
@@ -301,6 +302,9 @@ enum WorksheetGenerator {
         Subject: \(subject)
         Strengths: \(student.strengths)
         Focus areas: \(student.focusAreas)
+        Main focus (most questions go here): \(student.mainFocus.isEmpty ? "not set: follow the lesson and roadmap" : student.mainFocus)
+        Working levels (pitch each skill here, not just at the grade): \(student.workingLevels.isEmpty ? "not set: use the grade" : student.workingLevels)
+        Difficulty signal: \(student.difficultySignal)
         Interests: \(student.interests)
         Learning style: \(student.learningStyle)
         Notes: \(student.notes)

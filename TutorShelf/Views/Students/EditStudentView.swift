@@ -70,6 +70,21 @@ struct EditStudentView: View {
                 }
             }
 
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Main focus").font(.rounded(.subheadline, .bold))
+                    ChipPicker(options: ProfileOptions.focusSkills, text: $student.mainFocus)
+                    TextField("Or type it, like \"past tense verbs\"", text: $student.mainFocus, axis: .vertical)
+                }
+                .padding(.vertical, 6)
+                TextField("Working levels, like \"Reading: Grade 3 · Writing: Grade 2 · Phonics: secure\"",
+                          text: $student.workingLevels, axis: .vertical)
+            } header: {
+                Text("Where they are")
+            } footer: {
+                Text("Worksheets put most questions on the main focus and pitch each skill at its working level, not just the grade.")
+            }
+
             Section("About them") {
                 TextField("Strengths", text: $student.strengths, axis: .vertical)
                 TextField("Focus areas", text: $student.focusAreas, axis: .vertical)

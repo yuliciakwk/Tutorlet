@@ -79,6 +79,14 @@ struct GenerateWorksheetView: View {
                         if let subtitle = plan.subtitle {
                             Text(subtitle).font(.rounded(.subheadline, .medium)).foregroundStyle(Theme.secondaryText)
                         }
+                        // One line to check focus and level before anything is written.
+                        if let check = plan.check, !check.isEmpty {
+                            Label(check, systemImage: "scope")
+                                .font(.rounded(.subheadline, .bold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Theme.card, in: Capsule())
+                        }
                         Picker("Style", selection: Binding(
                             get: { student.worksheetStyle },
                             set: { newStyle in

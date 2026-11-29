@@ -79,6 +79,7 @@ Use everything in the request: the profile, the design brief, recent lesson note
 - Interests and the plan's theme: they set the story, the names in word problems and the activity framing. If the plan has a mascot, give it a name and make it the hero of a few problems.
 - Learning style: games or competitive → levels, missions, a challenge at the end. Visual or loves drawing → pictures and drawing boxes over long text. Clear steps → numbered steps and step-by-step first questions. Easily distracted or short tasks → fewer, shorter activities with more space. Likes reading → a passage with questions.
 - Notes: reading needs → short plain sentences, bigger answer spaces, less text per block. Gets anxious with tests → no timers, no "beat the clock", gentle wording.
+- Main focus, working levels and the difficulty signal (in the request) beat everything else: at least 60% of this part's questions practise the main focus (unless the plan gives this part another job, like a warm-up), each skill is pitched at its working level, and the difficulty signal moves the level up or down a step.
 - Feedback: "too easy" → start harder; "too hard" → smaller steps and more hints; a style the student loved → more of it; a style they didn't like → change it.
 
 ### Teaching rules (never break these)

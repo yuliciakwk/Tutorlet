@@ -3,6 +3,9 @@ import SwiftUI
 enum ProfileOptions {
     static let interests = ["Animals", "Space", "Sports", "Soccer", "Music", "Art", "Dinosaurs",
                             "Cooking", "Video games", "Ninjas", "Cute things", "Nature", "Cars", "Superheroes"]
+    static let focusSkills = ["Phonics", "Reading fluency", "Comprehension", "Vocabulary", "Grammar", "Spelling",
+                              "Writing", "Number sense", "Math facts", "Operations", "Fractions", "Word problems",
+                              "Test prep"]
     static let learningStyles = ["Competitive", "Likes timers", "Loves games", "Needs short tasks",
                                  "Visual learner", "Loves drawing", "Likes reading", "Gets anxious with tests",
                                  "Patient", "Easily distracted", "Likes clear steps"]
