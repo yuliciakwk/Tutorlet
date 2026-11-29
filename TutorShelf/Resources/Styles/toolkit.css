@@ -15,7 +15,7 @@
 /* Section bar: a solid pill with an optional label ("PART A") */
 .k-bar {
   display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-radius: 999px;
-  background: var(--c); color: #FFFFFF; font-size: var(--fs); line-height: var(--lh); font-weight: 600;
+  background: var(--c); color: var(--on, #FFFFFF); font-size: var(--fs); line-height: var(--lh); font-weight: 600;
 }
 .k-bar b { font-weight: 800; letter-spacing: .02em; }
 .skin-classic .k-bar, .skin-plain .k-bar {
@@ -31,7 +31,7 @@
 .k-tabbed { margin-top: 8px; padding-top: 14px; }
 .k-tab {
   position: absolute; top: -8px; left: 12px; padding: 1px 10px; border-radius: 999px;
-  background: var(--c); color: #FFFFFF; font-size: 8px; line-height: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  background: var(--c); color: var(--on, #FFFFFF); font-size: 8px; line-height: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
 }
 .k-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: var(--g, 10px); }
 .k-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -45,7 +45,7 @@
 /* Numbers, labels, hints */
 .k-num {
   flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: #FFFFFF;
+  width: 20px; height: 20px; border-radius: 50%; background: var(--c); color: var(--on, #FFFFFF);
   font-size: 10px; font-weight: 700; line-height: 1;
 }
 .skin-classic .k-num, .skin-plain .k-num { width: auto; height: auto; background: none; color: var(--c); font-size: var(--fs); }
@@ -172,3 +172,7 @@
 .k-bar { border-radius: 18px; align-items: flex-start; }
 .k-bar b { flex: none; white-space: nowrap; }
 .k-bar > :not(b) { min-width: 0; }
+
+/* Pastel tone: colours are light, so text on them is dark */
+.tone-pastel { --on: #2B2638; }
+.tone-pastel .cert2 .medal.star span, .tone-pastel .spark { color: #2B2638; }

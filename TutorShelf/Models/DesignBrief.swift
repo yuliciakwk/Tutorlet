@@ -13,6 +13,7 @@ nonisolated struct DesignBrief: Codable, Equatable {
     var editedByTutor: Bool?    // true once the tutor has changed it by hand
     var colors: String?         // "calm", "balanced" or "bright"; nil means decide from playfulness
     var icons: String?          // "stars", "hearts", "faces" or "circles" for ratings; nil means stars
+    var colorTone: String?      // "pastel", "classic" or "bright"; nil means automatic (see defaultTone)
 
     static let skins = ["plain", "classic", "cozy", "game"]
     static let rewards = ["none", "certificate", "bingo", "boss"]
@@ -34,6 +35,19 @@ nonisolated struct DesignBrief: Codable, Equatable {
     static let visualOptions = ["mostly text", "balanced", "mostly pictures"]
     static let colorOptions = ["calm", "balanced", "bright"]
     static let iconOptions = ["stars", "hearts", "faces", "circles"]
+    static let toneOptions = ["pastel", "classic", "bright"]
+
+    // Automatic tone: bright for game packs, pastel for cozy packs below Grade 8, else classic.
+    static func defaultTone(skin: String, level: String) -> String {
+        if skin == "game" { return "bright" }
+        if skin == "cozy" && level != "Secondary" { return "pastel" }
+        return "classic"
+    }
+
+    func resolvedTone(level: String) -> String {
+        if let colorTone, Self.toneOptions.contains(colorTone) { return colorTone }
+        return Self.defaultTone(skin: skin, level: level)
+    }
 
     // The icon to use for ratings and decorations: stars unless another was chosen.
     var iconStyle: String {
@@ -69,6 +83,7 @@ nonisolated struct DesignBrief: Codable, Equatable {
         if !Self.visualOptions.contains(visuals) { brief.visuals = "balanced" }
         if let colors, !Self.colorOptions.contains(colors) { brief.colors = nil }
         if let icons, !Self.iconOptions.contains(icons) { brief.icons = nil }
+        if let colorTone, !Self.toneOptions.contains(colorTone) { brief.colorTone = nil }
         if let theme, theme.trimmingCharacters(in: .whitespaces).isEmpty { brief.theme = nil }
         return brief
     }

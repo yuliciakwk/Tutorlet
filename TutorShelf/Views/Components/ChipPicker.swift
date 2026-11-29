@@ -6,7 +6,7 @@ enum ProfileOptions {
     static let focusSkills = ["Phonics", "Reading fluency", "Comprehension", "Vocabulary", "Grammar", "Spelling",
                               "Writing", "Number sense", "Math facts", "Operations", "Fractions", "Word problems",
                               "Test prep"]
-    static let colors = ["Pink", "Purple", "Blue", "Teal", "Green", "Yellow", "Orange", "Red", "Rainbow"]
+    static let colors = ["Pink", "Purple", "Blue", "Teal", "Green", "Yellow", "Orange", "Red"]
     static let learningStyles = ["Competitive", "Likes timers", "Loves games", "Needs short tasks",
                                  "Visual learner", "Loves drawing", "Likes reading", "Gets anxious with tests",
                                  "Patient", "Easily distracted", "Likes clear steps"]
@@ -15,6 +15,7 @@ enum ProfileOptions {
 struct ChipPicker: View {
     let options: [String]
     @Binding var text: String
+    var limit: Int? = nil          // the most that can be picked (favourite colours: 4)
 
     var selected: [String] {
         text.split(separator: ",")
@@ -31,6 +32,7 @@ struct ChipPicker: View {
         if let index = items.firstIndex(where: { $0.lowercased() == option.lowercased() }) {
             items.remove(at: index)
         } else {
+            if let limit, items.count >= limit { return }
             items.append(option)
         }
         text = items.joined(separator: ", ")

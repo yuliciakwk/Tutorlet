@@ -8,6 +8,8 @@ nonisolated struct PageStyle: Equatable {
     var icons = "stars"                   // score strip: stars, hearts, faces or circles
     var partLabel = "Part"                // the game header badge: "LEVEL 2"
     var mascot: String?                   // the character's SVG (cozy and game only), or nil
+    var tone = "classic"                  // colour tone: "pastel", "classic" or "bright"
+    var partPalettes: [[String: String]] = []   // 3–4 favourite colours: each part's own colour
     var partMascots: [String] = []        // cozy: one animal friend per part header (SVGs), in turn
     var timed = false                     // a "My time" line in each part's header
     var showScore = true                  // "Score __ / N" in the strip (off for anxious students)
@@ -30,7 +32,9 @@ nonisolated struct PageStyle: Equatable {
     var banded: Bool { skin == "game" || skin == "cozy" }
 
     // The <body> classes: the skin, plus "reading" for wider letter spacing and "math".
-    var bodyClass: String { "skin-\(skin) deco-\(deco)" + (reading ? " reading" : "") + (math ? " math" : "") }
+    var bodyClass: String {
+        "skin-\(skin) deco-\(deco)" + (reading ? " reading" : "") + (math ? " math" : "") + (tone == "pastel" ? " tone-pastel" : "")
+    }
 
     static let plain = PageStyle(palette: PageStyle.palette(for: "plain", from: nil, colorLevel: "calm"))
     static let skins = ["plain", "classic", "cozy", "game"]
@@ -38,13 +42,22 @@ nonisolated struct PageStyle: Equatable {
     // The style for a pack: the skin (plain only when the brief asks for it), the plan's
     // palette if it has one, the brief's colour level and rating icons.
     static func make(skin: String, planPalette: [String: String]?, colorLevel: String,
-                     icons: String, partLabel: String, favorites: String = "", rotation: Int = 0) -> PageStyle {
+                     icons: String, partLabel: String, favorites: String = "", tone: String = "classic") -> PageStyle {
         let skin = skins.contains(skin) ? skin : "classic"
-        return PageStyle(skin: skin,
-                         palette: palette(for: skin, from: favoritePalette(favorites, skin: skin, rotation: rotation) ?? planPalette,
-                                          colorLevel: colorLevel),
-                         icons: ["stars", "hearts", "faces", "circles"].contains(icons) ? icons : "stars",
-                         partLabel: partLabel)
+        // Classic and plain pages use colour for text (headings, numbers), so no pastel or bright there.
+        let tone = (skin == "cozy" || skin == "game") && ["pastel", "bright"].contains(tone) ? tone : "classic"
+        var style = PageStyle(skin: skin, icons: ["stars", "hearts", "faces", "circles"].contains(icons) ? icons : "stars",
+                              partLabel: partLabel)
+        style.tone = tone
+        let picks = favoriteColors(favorites)
+        if skin != "plain", !picks.isEmpty {
+            style.palette = favoritePalette(picks, skin: skin, tone: tone)
+            if picks.count >= 3 { style.partPalettes = picks.map { shades($0, skin: skin, tone: tone) } }
+        } else {
+            style.palette = palette(for: skin, from: planPalette, colorLevel: colorLevel)
+                .mapValues { skin == "plain" ? $0 : toned($0, tone) }
+        }
+        return style
     }
 
     // Each skin's own colours, used when the plan has none (or a colour isn't a valid hex).
@@ -59,42 +72,65 @@ nonisolated struct PageStyle: Equatable {
                     "--c1": "#5B3FD0", "--c2": "#E0457B", "--c3": "#1E9E6A", "--c4": "#F08A00"],
     ]
 
-    // The student's favourite colours, each a family of four that print well under white text.
-    // A pack uses at most two favourites so it never looks like a rainbow; with more picks they
-    // take turns from pack to pack (`rotation` = how many packs the student already has).
-    static let colorFamilies: [String: [String]] = [
-        "pink":    ["#D45A8F", "#9B6BD1", "#E58A5C", "#4FA3A5"],
-        "purple":  ["#8A63C9", "#D45A8F", "#5B7FD6", "#4FA3A5"],
-        "blue":    ["#3F7FD1", "#2E9C9A", "#6C63C9", "#E9A23B"],
-        "teal":    ["#2E8C85", "#D98A3D", "#5C7FB0", "#6E9B5E"],
-        "green":   ["#4E9A57", "#2E8C85", "#E0A21B", "#5C7FB0"],
-        "yellow":  ["#E0A21B", "#E07A2E", "#4E9A57", "#3F7FD1"],
-        "orange":  ["#E07A2E", "#2E8C85", "#E0A21B", "#8A63C9"],
-        "red":     ["#D2453F", "#3F7FD1", "#E0A21B", "#4E9A57"],
-        "rainbow": ["#E0533D", "#F2A31B", "#2F9E6E", "#3F7FD1"],
+    // The student's favourite colours (up to 4), each one print-safe colour.
+    static let favoriteHex: [String: String] = [
+        "pink": "#D45A8F", "purple": "#8A63C9", "blue": "#3F7FD1", "teal": "#2E8C85",
+        "green": "#4E9A57", "yellow": "#E0A21B", "orange": "#E07A2E", "red": "#D2453F",
     ]
 
-    // nil when no favourite is set (or for plain, which stays black and white).
-    static func favoritePalette(_ favorites: String, skin: String, rotation: Int = 0) -> [String: String]? {
-        guard skin != "plain" else { return nil }
-        let all = favorites.lowercased().split(separator: ",")
-            .compactMap { colorFamilies[$0.trimmingCharacters(in: .whitespaces)] }
-        guard !all.isEmpty else { return nil }
-        let start = all.count > 2 ? (rotation * 2) % all.count : 0
-        let families = all.count > 2 ? [all[start], all[(start + 1) % all.count]] : all
-        var picked: [String] = []
-        for index in 0..<4 {
-            for family in families where !picked.contains(family[index]) { picked.append(family[index]) }
-        }
-        // Classic uses the colours for headings and numbers in text, so they go a shade darker.
-        let colors = Array(picked.prefix(4)).map { skin == "classic" ? darker($0) : $0 }
-        return ["--accent": colors[0], "--band": colors[0],
-                "--c1": colors[0], "--c2": colors[1], "--c3": colors[2], "--c4": colors[3]]
+    static func favoriteColors(_ favorites: String) -> [String] {
+        let picks = favorites.lowercased().split(separator: ",")
+            .compactMap { favoriteHex[$0.trimmingCharacters(in: .whitespaces)] }
+        var unique: [String] = []
+        for pick in picks where !unique.contains(pick) { unique.append(pick) }
+        return Array(unique.prefix(4))
     }
 
-    static func darker(_ hex: String) -> String {
+    // One colour: shades of it. Two: intertwined, section by section. Three or four: one per
+    // part (partPalettes), with all of them together on the title page.
+    static func favoritePalette(_ picks: [String], skin: String, tone: String) -> [String: String] {
+        let colors = picks.map { finish($0, skin: skin, tone: tone) }
+        var palette: [String: String]
+        switch colors.count {
+        case 1: palette = shades(picks[0], skin: skin, tone: tone)
+        case 2: palette = ["--c1": colors[0], "--c2": colors[1], "--c3": colors[0], "--c4": colors[1]]
+        default: palette = ["--c1": colors[0], "--c2": colors[1], "--c3": colors[2], "--c4": colors[colors.count == 4 ? 3 : 0]]
+        }
+        palette["--accent"] = colors[0]
+        palette["--band"] = colors[0]
+        return palette
+    }
+
+    // A colour and a deeper shade of it, alternating, so sections still stand apart.
+    static func shades(_ hex: String, skin: String, tone: String) -> [String: String] {
+        let base = finish(hex, skin: skin, tone: tone)
+        let deep = finish(darker(hex, by: 0.82), skin: skin, tone: tone)
+        return ["--c1": base, "--c2": deep, "--c3": base, "--c4": deep, "--accent": base, "--band": base]
+    }
+
+    static func finish(_ hex: String, skin: String, tone: String) -> String {
+        toned(skin == "classic" ? darker(hex) : hex, tone)
+    }
+
+    // Pastel: mixed with white (text on it turns dark, see .tone-pastel). Bright: more saturated.
+    static func toned(_ hex: String, _ tone: String) -> String {
         guard let value = Int(hex.dropFirst(), radix: 16), hex.count == 7 else { return hex }
-        let parts = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map { Int(Double($0) * 0.72) }
+        var rgb = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map(Double.init)
+        switch tone {
+        case "pastel":
+            rgb = rgb.map { $0 + (255 - $0) * 0.48 }
+        case "bright":
+            let mean = rgb.reduce(0, +) / 3
+            rgb = rgb.map { min(255, max(0, mean + ($0 - mean) * 1.3)) * 0.97 }
+        default:
+            return hex
+        }
+        return String(format: "#%02X%02X%02X", Int(rgb[0].rounded()), Int(rgb[1].rounded()), Int(rgb[2].rounded()))
+    }
+
+    static func darker(_ hex: String, by factor: Double = 0.72) -> String {
+        guard let value = Int(hex.dropFirst(), radix: 16), hex.count == 7 else { return hex }
+        let parts = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map { Int(Double($0) * factor) }
         return String(format: "#%02X%02X%02X", parts[0], parts[1], parts[2])
     }
 

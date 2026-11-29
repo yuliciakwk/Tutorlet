@@ -26,7 +26,10 @@ struct DesignBriefCard: View {
                 .padding(.vertical, 6)
             } else if let brief = student.designBrief {
                 HStack(alignment: .top, spacing: 14) {
-                    PagePreview(student: student)
+                    VStack(spacing: 6) {
+                        PagePreview(student: student)
+                        ColorDots(student: student)
+                    }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(BriefWords.headline(brief))
                             .font(.rounded(.title3, .heavy))
@@ -164,7 +167,7 @@ enum BriefWords {
 
     static func details(_ brief: DesignBrief) -> String {
         // Just the three things a tutor scans for; tone, visuals and the reason live in Edit.
-        ["\(firstCapital(brief.skin)) look", colors(brief.colorLevel), reward(brief.reward)]
+        ["\(firstCapital(brief.skin)) look", firstCapital(brief.colorTone ?? "automatic") + " colours", reward(brief.reward)]
             .joined(separator: " · ")
     }
 }
@@ -179,7 +182,23 @@ enum PackGist {
         let brief = student.designBrief
         return PageStyle.make(skin: skin(for: student), planPalette: nil, colorLevel: brief?.colorLevel ?? "balanced",
                               icons: brief?.iconStyle ?? "stars", partLabel: "Part",
-                              favorites: student.favoriteColors, rotation: student.worksheets.count).palette
+                              favorites: student.favoriteColors, tone: tone(for: student)).palette
+    }
+
+    static func tone(for student: Student) -> String {
+        student.designBrief?.resolvedTone(level: student.level)
+            ?? DesignBrief.defaultTone(skin: skin(for: student), level: student.level)
+    }
+
+    // The pack's colours in order, for the preview: favourites, or the look's own two.
+    static func colors(for student: Student) -> [String] {
+        let skin = skin(for: student)
+        let picks = PageStyle.favoriteColors(student.favoriteColors)
+        if skin != "plain", !picks.isEmpty {
+            return picks.map { PageStyle.finish($0, skin: skin, tone: tone(for: student)) }
+        }
+        let palette = palette(for: student)
+        return [palette["--c1"], palette["--c2"]].compactMap { $0 }
     }
 
     static func character(for student: Student) -> String? {
@@ -202,8 +221,8 @@ enum PackGist {
         if let name = character(for: student) {
             words.append(skin == "cozy" && Mascots.animals.contains(name) ? "animal friends" : "\(name) character")
         }
-        if let level = student.designBrief?.colorLevel, skin != "plain" {
-            words.append(BriefWords.colors(level).lowercased())
+        if skin == "cozy" || skin == "game" {
+            words.append("\(tone(for: student)) colours")
         }
         return words.joined(separator: " · ")
     }
@@ -273,5 +292,24 @@ struct PagePreview: View {
         .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.background, lineWidth: 1.5))
         .accessibilityHidden(true)
+    }
+}
+
+// The pack's colours under the preview: two are intertwined; three or four, one per part.
+struct ColorDots: View {
+    let student: Student
+
+    var body: some View {
+        let colors = PackGist.colors(for: student)
+        if colors.count >= 2 {
+            HStack(spacing: 4) {
+                ForEach(Array(colors.enumerated()), id: \.offset) { _, hex in
+                    Circle()
+                        .fill(Color(hex: UInt32(hex.dropFirst(), radix: 16) ?? 0))
+                        .frame(width: 12, height: 12)
+                }
+            }
+            .accessibilityHidden(true)
+        }
     }
 }

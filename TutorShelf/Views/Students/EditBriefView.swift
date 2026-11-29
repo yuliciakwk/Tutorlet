@@ -37,11 +37,13 @@ struct EditBriefView: View {
                         Text(BriefWords.firstCapital(skin)).tag(skin)
                     }
                 }
-                Picker("Colours", selection: Binding(
-                    get: { brief.colorLevel },
-                    set: { brief.colors = $0 })) {
-                    ForEach(DesignBrief.colorOptions, id: \.self) { level in
-                        Text(BriefWords.colors(level)).tag(level)
+                Picker("Colour tone", selection: Binding(
+                    get: { brief.colorTone ?? "automatic" },
+                    set: { brief.colorTone = $0 == "automatic" ? nil : $0 })) {
+                    Text("Automatic (\(BriefWords.firstCapital(DesignBrief.defaultTone(skin: brief.skin, level: student.level))))")
+                        .tag("automatic")
+                    ForEach(DesignBrief.toneOptions, id: \.self) { tone in
+                        Text(BriefWords.firstCapital(tone)).tag(tone)
                     }
                 }
                 Picker("Rating icons", selection: Binding(
@@ -55,16 +57,16 @@ struct EditBriefView: View {
             } header: {
                 Text("Look and feel")
             } footer: {
-                Text("Plain and Classic both print in the Classic style for now.")
+                Text("Plain and Classic both print in the Classic style for now. Colour tone changes Cozy and Game pages.")
             }
 
             Section {
-                ChipPicker(options: ProfileOptions.colors, text: $favoriteColors)
+                ChipPicker(options: ProfileOptions.colors, text: $favoriteColors, limit: 4)
                     .padding(.vertical, 6)
             } header: {
                 Text("Favourite colours")
             } footer: {
-                Text("Each pack uses one or two of these, taking turns from pack to pack. Leave empty to use the look's own colours.")
+                Text("Up to 4. One colour comes in shades, two are mixed together, three or four give each part its own colour. Leave empty for the look's own colours.")
             }
 
             Section("Pages") {

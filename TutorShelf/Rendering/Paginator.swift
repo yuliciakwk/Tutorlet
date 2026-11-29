@@ -418,6 +418,7 @@ nonisolated struct LaidOutPage: Equatable {
     var scale = 1.0                // below 1 when a squeezed page is drawn slightly smaller
     var extraSpace = 0.0           // added above each block where spreadsAbove is true
     var isAnswerKey = false
+    var part = 0                   // which part the page belongs to (1, 2, …); 0 for the title page and key
 
     // Where extra space may go when a page is spread out: above questions and section headings
     // in the middle of the page. Not between the title, name/date and lesson at the top, not
@@ -522,6 +523,7 @@ nonisolated enum Paginator {
             for index in partPages.indices where partPages[index].scale == 1 {
                 fill(&partPages[index], metrics: metrics)
             }
+            for index in partPages.indices { partPages[index].part = partIndex + 1 }
             pages += partPages
             finalParts.append(content)
         }

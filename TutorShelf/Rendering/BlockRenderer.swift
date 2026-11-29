@@ -90,7 +90,7 @@ nonisolated enum BlockRenderer {
         let left = packTitle.isEmpty || packTitle == page.partTitle
             ? escape(page.partTitle) : "<b>\(escape(packTitle))</b> · \(escape(page.partTitle))"
         return """
-        <section class="\(pageClass)"><div class="content" style="\(contentStyle(page, metrics: metrics))">\(blocks)</div>\
+        <section class="\(pageClass)"\(partColors(page, metrics: metrics))><div class="content" style="\(contentStyle(page, metrics: metrics))">\(blocks)</div>\
         <div class="footer"><span>\(left)</span><span>\(footer)</span></div></section>
         """
     }
@@ -458,6 +458,16 @@ nonisolated enum BlockRenderer {
     // The colour slot for part n: c1…c4, round and round.
     static func slot(_ number: Int) -> String { "c\((max(number, 1) - 1) % 4 + 1)" }
 
+    // With 3–4 favourite colours each part has its own: its pages get that colour's shades.
+    static func partColors(_ page: LaidOutPage, metrics: BlockMetrics) -> String {
+        let palettes = metrics.style.partPalettes
+        guard !palettes.isEmpty, page.part > 0 else { return "" }
+        let palette = palettes[(page.part - 1) % palettes.count]
+        let vars = ["--c1", "--c2", "--c3", "--c4", "--accent", "--band"]
+            .compactMap { key in palette[key].map { "\(key):\($0)" } }.joined(separator: ";")
+        return " style=\"\(vars)\""
+    }
+
     // A part's band across the top of its first page: soft circles, the level badge, the
     // title, the minutes tag, and (cozy) the character in a circle.
     static func bandHTML(title: String, minutes: Int, number: Int, metrics: BlockMetrics) -> String {
@@ -473,7 +483,7 @@ nonisolated enum BlockRenderer {
         let chip = style.skin == "cozy" ? "<span class=\"chap\">\(escape(style.partLabel.uppercased())) \(number) · \(minutes) MIN</span>" : ""
         let badge = style.skin == "game"
             ? "<div class=\"badge\"><small>\(escape(style.partLabel.uppercased()))</small><b>\(number)</b></div>" : ""
-        return "<div class=\"pband \(slot(number))\">"
+        return "<div class=\"pband \(style.partPalettes.isEmpty ? slot(number) : "c1")\">"
             + "<i class=\"dot\" style=\"width:160px;height:160px;right:-40px;top:-70px\"></i>"
             + "<i class=\"dot\" style=\"width:66px;height:66px;right:170px;bottom:-34px\"></i>"
             + badge + "<div class=\"text\">\(chip)<h1>\(escape(title))</h1>\(clock)</div>" + tag + ring + "</div>"

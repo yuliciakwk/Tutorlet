@@ -54,8 +54,8 @@ struct AddStudentView: View {
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Favourite colours").font(.rounded(.subheadline, .bold))
-                        ChipPicker(options: ProfileOptions.colors, text: $favoriteColors)
-                        Text("Their worksheets use these colours. Leave empty to use the style's own.")
+                        ChipPicker(options: ProfileOptions.colors, text: $favoriteColors, limit: 4)
+                        Text("Up to 4. One colour comes in shades, two are mixed together, three or four give each part its own colour.")
                             .font(.rounded(.caption)).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
