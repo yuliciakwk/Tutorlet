@@ -91,7 +91,7 @@ struct LessonsTab: View {
                     NavigationLink {
                         EditLessonView(lesson: lesson)
                     } label: {
-                        Text("Write note").frame(maxWidth: .infinity)
+                        Text("Edit lesson").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(SecondaryButtonStyle())
                 } else {
@@ -112,7 +112,7 @@ struct LessonsTab: View {
                         NavigationLink {
                             EditLessonView(lesson: lesson)
                         } label: {
-                            Text("Write note").frame(maxWidth: .infinity)
+                            Text("Edit lesson").frame(maxWidth: .infinity)
                         }
                     }
                     .buttonStyle(SecondaryButtonStyle())
@@ -187,7 +187,7 @@ struct LessonsTab: View {
                 Text("Past lessons")
                     .font(.rounded(.headline, .heavy))
                 Spacer()
-                Button("Log a lesson") {
+                Button("Add a past lesson") {
                     showingAddLesson = true
                 }
                 .font(.rounded(.subheadline, .bold))
