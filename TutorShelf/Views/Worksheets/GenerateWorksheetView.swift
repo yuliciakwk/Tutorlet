@@ -20,6 +20,7 @@ struct GenerateWorksheetView: View {
     @State private var tutorPDF: Data?             // engine v2: the pages plus the answer key
     @State private var showingTutorCopy = false
     @State private var showingFix = false
+    @State private var confirmingExit = false
     @AppStorage("useEngineV2") private var useEngineV2 = false
     @AppStorage("useDesignedPages") private var useDesignedPages = false
 
@@ -47,12 +48,44 @@ struct GenerateWorksheetView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        if hasUnsavedWork { confirmingExit = true } else { dismiss() }
+                    }
                 }
             }
+            .confirmationDialog(exitQuestion, isPresented: $confirmingExit, titleVisibility: .visible) {
+                Button("Leave without saving", role: .destructive) { dismiss() }
+                Button("Keep working", role: .cancel) {}
+            } message: {
+                Text(exitWarning)
+            }
         }
+        // A stray tap outside the sheet (or a swipe down) can't throw the work away.
+        .interactiveDismissDisabled(hasUnsavedWork)
         .task {
             if plan == nil { await makePlan() }
+        }
+    }
+
+    // MARK: - Leaving
+
+    // Anything that would be lost: a plan, pages being written, or a pack not yet saved.
+    var hasUnsavedWork: Bool {
+        switch stage {
+        case .plan, .writing, .preview: return true
+        case .planning, .failed: return false
+        }
+    }
+
+    var exitQuestion: String {
+        stage == .writing ? "Stop making this pack?" : "Leave without saving?"
+    }
+
+    var exitWarning: String {
+        switch stage {
+        case .writing: return "The pages being written will be lost, and you'd need to start again."
+        case .preview: return "This pack isn't saved to the lesson yet. Tap \"Save to lesson\" to keep it."
+        default: return "The plan will be lost."
         }
     }
 
