@@ -173,6 +173,21 @@ nonisolated enum EngineV2Check {
                                       && friends.first == "dog" && friends.contains("bunny") && friends.count >= 4
                                       && sporty == ["soccer"],
                                   detail: "\(cute ?? "none"), \(friends), \(sporty)"))
+        // Trimming a long part drops an activity from the middle section, keeps the last
+        // section, and renumbers the questions and answers to match.
+        let long = PartContent(title: "T", minutes: 10, sections: [], designed: [
+            DesignedBlock(html: "<div>A</div>", keep: true),
+            DesignedBlock(html: #"<span class="k-num">1</span>"#),
+            DesignedBlock(html: #"<span class="k-num">2</span>"#),
+            DesignedBlock(html: "<div>B</div>", keep: true),
+            DesignedBlock(html: #"<span class="k-num">3</span>"#)],
+            answers: [DesignedAnswer(n: 1, answer: "a"), DesignedAnswer(n: 2, answer: "b"), DesignedAnswer(n: 3, answer: "c")])
+        let short = long.droppingDesignedBlock()
+        checks.append(EngineCheck(name: "Trimming keeps the last section and renumbers",
+                                  passed: short?.designed?.count == 4
+                                      && short?.designed?.last?.html == #"<span class="k-num">2</span>"#
+                                      && short?.answers?.map(\.answer) == ["a", "c"],
+                                  detail: "\(short?.designed?.map(\.html) ?? [])"))
         // A designed part cut off mid-reply keeps its whole blocks.
         let cut = JSONRepair.closeTruncated(#"{"title":"T","blocks":[{"html":"<p>a</p>"},{"html":"<p>b"#)
         checks.append(EngineCheck(name: "Cut-off reply keeps whole blocks",

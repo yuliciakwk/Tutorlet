@@ -27,11 +27,16 @@ enum WorksheetGeneratorV2 {
 
         // 0. Designed packs: one quick shared style note first, so parts written side by side
         // still feel like one pack (same voice, theme thread, bar pattern and colours).
+        // Parts are all sent at once, so none could read the instructions from the cache. One tiny
+        // request first puts them there (alongside the style note), and every part reads them
+        // at the cheaper cached price.
+        async let warmed: Void = ClaudeClient.warm(system: system, needed: plan.parts.count > 1)
         var styleNote: String?
         if designed {
             progress("Choosing the pack's look…")
             styleNote = await Self.styleNote(context: base)
         }
+        await warmed
         let context = withStyleNote(base, styleNote)
 
         // 1. Content: one request per part, all at the same time.
@@ -83,7 +88,7 @@ enum WorksheetGeneratorV2 {
         // Per part: what was asked for and what came back, to see where extra pages come from.
         for (index, part) in parts.enumerated() {
             let minutes = plan.parts[index].minutes ?? 10
-            let items = part.sections.reduce(0) { $0 + $1.items.count }
+            let items = part.isDesigned ? (part.answers?.count ?? 0) : part.sections.reduce(0) { $0 + $1.items.count }
             let pagesUsed = layout.pages.filter { $0.partTitle == Self.partTitle(part.title) }.count
             print("v2 part \(index + 1) \"\(part.title)\": \(minutes) min, asked for \(pages(forMinutes: minutes)) "
                   + "page\(pages(forMinutes: minutes) == 1 ? "" : "s"), got \(items) items → \(pagesUsed) pages")
@@ -301,12 +306,36 @@ enum WorksheetGeneratorV2 {
         guard parts.contains(where: \.isDesigned),
               let css = try? BlockRenderer.stylesheet() + "\n" + parts.compactMap(\.css).joined(separator: "\n"),
               let metrics = try? await BlockMeasurer().measure(parts, metrics: base, css: css) else { return parts }
+        // The lesson time sets how much there is to do. A part that runs a little long is spread
+        // over its pages (Paginator.balance), never padded. Only a part Claude made too short gets
+        // more questions, and only one far too long for its minutes (over 1.5×) gets trimmed.
+        var parts = parts
         var gaps: [Int: Double] = [:]
-        for (index, part) in parts.enumerated() where part.isDesigned {
-            let blocks = Paginator.blocks(for: part, number: index + 1, metrics: metrics).blocks
-            guard let last = Paginator.paginate(blocks, partTitle: part.title, metrics: metrics).last else { continue }
+        for (index, original) in parts.enumerated() where original.isDesigned {
+            let minutes = plan.parts.indices.contains(index) ? (plan.parts[index].minutes ?? 10) : 10
+            let budget = pages(forMinutes: minutes)
+            func laidOut(_ part: PartContent) -> [LaidOutPage] {
+                Paginator.paginate(Paginator.blocks(for: part, number: index + 1, metrics: metrics).blocks,
+                                   partTitle: part.title, metrics: metrics)
+            }
+            var part = original
+            var pagesUsed = laidOut(part)
+            let limit = Double(budget) * metrics.contentHeight * 1.5
+            while pagesUsed.reduce(0.0, { $0 + $1.usedHeight }) > limit, let shorter = part.droppingDesignedBlock() {
+                part = shorter
+                pagesUsed = laidOut(part)
+            }
+            #if DEBUG
+            if part != original { print("v2 part \(index + 1): too much for \(minutes) min, trimmed to \(pagesUsed.count) pages") }
+            #endif
+            parts[index] = part
+            guard let last = pagesUsed.last else { continue }
             let empty = metrics.contentHeight - last.usedHeight
-            if empty > metrics.contentHeight * 0.3 { gaps[index] = empty }
+            if pagesUsed.count < budget {
+                gaps[index] = empty + Double(budget - pagesUsed.count) * metrics.contentHeight
+            } else if pagesUsed.count == budget && empty > metrics.contentHeight * 0.3 {
+                gaps[index] = empty
+            }
         }
         guard !gaps.isEmpty else { return parts }
         progress("Adding more questions so every page is full…")

@@ -67,6 +67,14 @@ enum ClaudeClient {
         let stop_reason: String?
     }
 
+    // Sends the instructions once with a tiny reply, so requests sent together right after can
+    // read them from the cache. Never throws: a failed warm-up only means no saving.
+    static func warm(system: String, model: String = ClaudeClient.mainModel, needed: Bool = true) async {
+        guard needed else { return }
+        _ = try? await ask(system: system, prompt: "Reply with OK.", maxTokens: 5, timeout: 30,
+                           model: model, label: "cache warm-up")
+    }
+
     static func ask(system: String, prompt: String, maxTokens: Int = 1500, timeout: TimeInterval = 60,
                     model: String = ClaudeClient.mainModel, label: String = "request") async throws -> String {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)

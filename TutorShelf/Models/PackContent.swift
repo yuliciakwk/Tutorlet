@@ -729,3 +729,60 @@ private extension KeyedDecodingContainer {
         throw ContentError.unusable("\(key.stringValue) isn't a number")
     }
 }
+
+// MARK: - Fitting a designed part to its time
+
+nonisolated extension PartContent {
+    // One block shorter: the last activity of the second-to-last section, so the final (hardest)
+    // section stays; or the last activity when there's only one section. Question numbers and
+    // answers are renumbered to match. nil when there's nothing safe to drop.
+    func droppingDesignedBlock() -> PartContent? {
+        guard var blocks = designed, blocks.count > 2 else { return nil }
+        let bars = blocks.indices.filter { blocks[$0].keep }
+        var target = blocks.count - 1
+        if bars.count >= 2 {
+            let first = bars[bars.count - 2] + 1, end = bars[bars.count - 1]
+            if end - first > 1 { target = end - 1 }
+        }
+        guard !blocks[target].keep else { return nil }
+        blocks.remove(at: target)
+        if let last = blocks.last, last.keep { blocks.removeLast() }   // a bar with nothing under it
+        var copy = self
+        copy.designed = blocks
+        return copy.renumbered()
+    }
+
+    // Numbers the questions 1, 2, 3… again (the .k-num circles) and keeps only the answers whose
+    // questions are still there. Left alone when the answers don't follow the .k-num numbers.
+    func renumbered() -> PartContent {
+        guard let blocks = designed, let answers,
+              let regex = try? NSRegularExpression(pattern: #"(class="k-num"[^>]*>)\s*(\d+)\s*<"#) else { return self }
+        func numbers(_ html: String) -> [Int] {
+            regex.matches(in: html, range: NSRange(html.startIndex..., in: html))
+                .compactMap { Range($0.range(at: 2), in: html).flatMap { Int(html[$0]) } }
+        }
+        let shown = blocks.flatMap { numbers($0.html) }
+        guard !shown.isEmpty, Set(answers.map(\.n)).isSubset(of: Set(shown)) || answers.isEmpty else { return self }
+        var map: [Int: Int] = [:]
+        for number in shown where map[number] == nil { map[number] = map.count + 1 }
+        var copy = self
+        copy.designed = blocks.map { block in
+            var block = block
+            var html = block.html
+            for match in regex.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+                guard let range = Range(match.range(at: 2), in: html), let old = Int(html[range]),
+                      let new = map[old] else { continue }
+                html.replaceSubrange(range, with: String(new))
+            }
+            block.html = html
+            return block
+        }
+        copy.answers = answers.compactMap { answer in
+            guard let new = map[answer.n] else { return nil }
+            var answer = answer
+            answer.n = new
+            return answer
+        }
+        return copy
+    }
+}
