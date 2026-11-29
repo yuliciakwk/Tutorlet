@@ -18,6 +18,33 @@ struct PackPlan: Codable {
     var check: String?             // one line for the tutor: focus split and level, e.g. "Grammar 60% · Reading 40% · Grade 3, one step harder"
 }
 
+// Lenient reading: only the title and parts are required. Any other field Claude writes in an
+// unexpected way (a number as text, null, a missing key) is skipped instead of failing the plan.
+extension PackPlan {
+    enum CodingKeys: String, CodingKey {
+        case title, subtitle, theme, defaultTheme, partLabel, timed, reward, certificate, palette,
+             buildingOn, parts, mascot, coverWords, check
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decode(String.self, forKey: .title)
+        parts = try c.decode([GeneratedPart].self, forKey: .parts)
+        subtitle = try? c.decodeIfPresent(String.self, forKey: .subtitle)
+        theme = try? c.decodeIfPresent(String.self, forKey: .theme)
+        defaultTheme = try? c.decodeIfPresent(Bool.self, forKey: .defaultTheme)
+        partLabel = try? c.decodeIfPresent(String.self, forKey: .partLabel)
+        timed = try? c.decodeIfPresent(Bool.self, forKey: .timed)
+        reward = try? c.decodeIfPresent(String.self, forKey: .reward)
+        certificate = try? c.decodeIfPresent(String.self, forKey: .certificate)
+        palette = try? c.decodeIfPresent([String: String].self, forKey: .palette)
+        buildingOn = try? c.decodeIfPresent(String.self, forKey: .buildingOn)
+        mascot = try? c.decodeIfPresent(String.self, forKey: .mascot)
+        coverWords = try? c.decodeIfPresent(CoverWords.self, forKey: .coverWords)
+        check = try? c.decodeIfPresent(String.self, forKey: .check)
+    }
+}
+
 // Engine v2: the title page's themed words ("Ninja name", "My belt chart"…). All optional.
 struct CoverWords: Codable {
     var nameLabel: String?         // "Ninja name"
@@ -35,6 +62,20 @@ struct GeneratedPart: Codable {
     var minutes: Int?
     var summary: String?
     var studentLine: String?       // engine v2: a few words for the student, shown on the title page
+}
+
+extension GeneratedPart {
+    enum CodingKeys: String, CodingKey { case title, minutes, summary, studentLine }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decode(String.self, forKey: .title)
+        // "minutes": 10 or "10"
+        minutes = (try? c.decodeIfPresent(Int.self, forKey: .minutes))
+            ?? (try? c.decodeIfPresent(String.self, forKey: .minutes)).flatMap { Int($0.filter(\.isNumber)) }
+        summary = try? c.decodeIfPresent(String.self, forKey: .summary)
+        studentLine = try? c.decodeIfPresent(String.self, forKey: .studentLine)
+    }
 }
 
 // STEP: FRONT and STEP: PART n replies.
@@ -87,7 +128,7 @@ enum WorksheetGenerator {
             prompt += "\n\nPREVIOUS PLAN:\n\(json(previous))\n\nTUTOR'S CHANGES: \(changes)"
         }
         let reply = try await ClaudeClient.ask(system: try resource("system-prompt", "txt"),
-                                               prompt: prompt, maxTokens: 3000, timeout: 120, label: "plan")
+                                               prompt: prompt, maxTokens: 6000, timeout: 120, label: "plan")
         return try decode(PackPlan.self, from: reply, step: "plan")
     }
 
@@ -390,10 +431,20 @@ enum WorksheetGenerator {
     // Claude sometimes wraps JSON in ```json fences or adds a sentence. Keep only the {...} part.
     static func decode<T: Decodable>(_ type: T.Type, from reply: String, step: String) throws -> T {
         guard let start = reply.firstIndex(of: "{"),
-              let end = reply.lastIndex(of: "}") else { throw GeneratorError.unreadableReply(step) }
+              let end = reply.lastIndex(of: "}") else {
+            #if DEBUG
+            print("❌ \(step): no JSON in the reply (\(reply.count) characters): …\(reply.suffix(200))")
+            #endif
+            throw GeneratorError.unreadableReply(step)
+        }
         do {
             return try JSONDecoder().decode(T.self, from: Data(reply[start...end].utf8))
         } catch {
+            #if DEBUG
+            // Why it failed, and how the reply ends (a cut-off reply ends mid-sentence).
+            print("❌ \(step): couldn't read the reply: \(error)")
+            print("❌ \(step): reply ends with: …\(reply.suffix(200))")
+            #endif
             throw GeneratorError.unreadableReply(step)
         }
     }
