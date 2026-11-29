@@ -65,7 +65,7 @@ nonisolated struct PageStyle: Equatable {
     static let colorFamilies: [String: [String]] = [
         "pink":    ["#D45A8F", "#9B6BD1", "#E58A5C", "#4FA3A5"],
         "purple":  ["#8A63C9", "#D45A8F", "#5B7FD6", "#4FA3A5"],
-        "pastels": ["#5FB89A", "#A08DE0", "#E9997A", "#6FAEDD"],   // mint, lavender, peach, sky
+        "pastels": ["#A08DE0", "#6FAEDD", "#EE9CB2", "#6FC2A0"],   // lavender, sky, blush, mint (a pair no other family leads with)
         "blue":    ["#3F7FD1", "#2E9C9A", "#6C63C9", "#E9A23B"],
         "teal":    ["#2E8C85", "#D98A3D", "#5C7FB0", "#6E9B5E"],
         "green":   ["#4E9A57", "#2E8C85", "#E0A21B", "#5C7FB0"],
