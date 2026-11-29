@@ -5,6 +5,7 @@ import SwiftUI
 struct FixPackSheet: View {
     let partTitles: [String]
     let studentName: String
+    var planCheck: String? = nil          // "Grammar 60% · Reading 40% · Grade 3": its skills become chips
     let onFix: (_ parts: Set<Int>, _ note: String, _ remember: Bool) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -13,8 +14,22 @@ struct FixPackSheet: View {
     @State private var note = ""
     @State private var remember = true
 
-    static let quickFixes = ["Harder", "Easier", "More grammar", "More phonics", "More reading", "More writing",
-                             "More pictures", "Less writing", "Shorter questions"]
+    // Changes that make sense for any pack.
+    static let universalFixes = ["Harder", "Easier", "Shorter questions", "More pictures", "Less writing"]
+
+    // The pack's own skills, from the plan's check line: "Grammar 60% · Reading 40%" → More grammar, More reading.
+    static func skillFixes(from check: String?) -> [String] {
+        guard let check else { return [] }
+        return check.split(separator: "·")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.contains("%") }
+            .map { $0.replacingOccurrences(of: #"\s*\d+\s*%"#, with: "", options: .regularExpression)
+                     .trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .map { "More " + $0.lowercased() }
+    }
+
+    var quickFixes: [String] { Self.universalFixes + Self.skillFixes(from: planCheck) }
 
     var request: String {
         [quick, note.trimmingCharacters(in: .whitespacesAndNewlines)]
@@ -43,7 +58,7 @@ struct FixPackSheet: View {
                 }
 
                 Section("What should change?") {
-                    ChipPicker(options: Self.quickFixes, text: $quick)
+                    ChipPicker(options: quickFixes, text: $quick)
                         .padding(.vertical, 6)
                     TextField("Anything else, like \"focus on past tense verbs\"", text: $note, axis: .vertical)
                 }
@@ -77,5 +92,5 @@ struct FixPackSheet: View {
 
 #Preview {
     FixPackSheet(partTitles: ["Stomp-Up Warm-Up", "Nest Habit Camp", "Raptor Solo Read", "Dino Bingo", "BOSS: T-Rex Test"],
-                 studentName: "Bosco") { _, _, _ in }
+                 studentName: "Bosco", planCheck: "Grammar 60% · Reading 40% · Grade 3, one step harder") { _, _, _ in }
 }

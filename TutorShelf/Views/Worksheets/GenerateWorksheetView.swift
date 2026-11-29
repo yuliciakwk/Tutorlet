@@ -284,7 +284,8 @@ struct GenerateWorksheetView: View {
         .sheet(isPresented: $showingFix) {
             if let packV2 {
                 FixPackSheet(partTitles: packV2.parts.map(\.title),
-                             studentName: lesson.student?.name ?? "this student") { parts, note, remember in
+                             studentName: lesson.student?.name ?? "this student",
+                             planCheck: packV2.plan.check) { parts, note, remember in
                     Task { await fixPages(parts, note: note, remember: remember) }
                 }
             }
