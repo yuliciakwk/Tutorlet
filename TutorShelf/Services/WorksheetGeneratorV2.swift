@@ -285,7 +285,7 @@ enum WorksheetGeneratorV2 {
         let prompt = """
         TOP UP PART \(index + 1) OF \(plan.parts.count): \(part.title)
         You already designed this part (its blocks are below), but its last page still has about \(Int(empty))px of empty space.
-        Design MORE blocks to fill about \(Int(empty * 0.9))px: new activities in the same style, colours and theme, on this part's topic, harder towards the end. Number the new questions from \(next).
+        Design ONE more full-width section (a section bar plus one activity, following the page rules) on this part's focus, sized to fill about \(Int(empty * 0.9))px, in the same style, colours and theme, a step harder than the last section. Make it roomy (big answer spaces) rather than many small questions. Number the new questions from \(next).
         Reply with ONE JSON object and nothing else: { "blocks": [ … ], "answers": [ … ] }
 
         THE BLOCKS YOU ALREADY DESIGNED:

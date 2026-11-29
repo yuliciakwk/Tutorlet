@@ -142,3 +142,18 @@
 .poster.compact .cv-hero { height: auto; min-height: 240px; padding-bottom: 28px; }
 .poster .cv-body { min-height: 0; }
 .dz .k-one.k-grid { grid-template-columns: minmax(0, 1fr) !important; }
+
+/* Cards in a row line up: a card built as .k-q + .k-ans keeps its answer at the bottom. Cards in
+   a grid whose last item is the answer (chips, a box row) do the same, so answers align across. */
+.dz .k-card:has(> .k-ans), .dz .k-grid > .k-card:has(> :is(.k-chips, .k-row, .k-box, .k-lines):last-child) {
+  display: flex; flex-direction: column;
+}
+.dz .k-card > .k-ans, .dz .k-grid > .k-card > :is(.k-chips, .k-row, .k-box, .k-lines):last-child {
+  margin-top: auto; padding-top: 8px;
+}
+.dz .k-q { font-size: var(--fs); line-height: var(--lh); }
+
+/* Matching fills its card: rows spread out and the columns sit apart, leaving room for lines. */
+.dz .k-match { grid-template-columns: minmax(0, 1fr) minmax(70px, 28%) minmax(0, 1fr); row-gap: 14px; align-content: space-around; }
+.dz .k-card:has(> .k-match) { display: flex; flex-direction: column; }
+.dz .k-card > .k-match { flex: 1 1 auto; }

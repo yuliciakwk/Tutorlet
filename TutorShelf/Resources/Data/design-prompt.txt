@@ -35,7 +35,7 @@ Reply with ONE JSON object and nothing else (no markdown fences, no text before 
   - a section bar: 40px · a quick lesson card: 130–180px · one question with an answer box on one line: 45px
   - a row of 2–3 small cards (a question, a picture or chips, an answer box each): 140–190px
   - a picture card or a passage: 150–250px · writing: about 32px per line plus the prompt · a drawing or work box: its height plus the prompt
-  If your total is short, add another activity, a challenge card or more questions in the same style until it reaches at least 95% of the budget. A part that leaves big empty space is a failure: the app will ask you for more.
+  If your total is short, make the sections ROOMIER (bigger answer spaces, bigger pictures, more space between rows, taller writing) or add one more full section on the page's focus. Never fill space with a pile of extra tiny questions. Aim for at least 90% of the budget.
 - Mark the spaces that can grow (writing lines, work and drawing boxes) so the app can use the last few pixels on each page usefully.
 - Sizes come from the student's level as CSS variables: var(--fs) body text, var(--fs-s) small text, var(--fs-head) headings, var(--box-h) answer box height, var(--write-line) writing line height. Use them so young students get bigger text. Never set text smaller than 9px.
 - Colours: var(--accent), var(--band), and four slots: put class c1, c2, c3 or c4 on any element and everything inside uses var(--c). Give each section its own slot and carry it through its bar, cards, boxes, chips and numbers. Use var(--ink) for text and var(--muted) for hints.
@@ -51,7 +51,7 @@ Headings: .k-bar (solid pill section bar; <b>PART A</b> then the instruction; in
 Numbers: <span class="k-num">1</span> (a coloured circle; a plain "1." in classic and plain)
 Answer spaces: .k-box (answer box; style="--w:90px"; .wide, .sm, .dashed) · .k-line (answer line; style="--w:120px") · .k-blank (a short gap inside a word or sentence: tr<span class="k-blank"></span>n) · .k-lines (writing lines; style="--n:3") · .k-work and .k-draw (dashed areas; add <small>draw it</small> for a label) · .k-check (tick box before text) · .k-circle (bubble before text)
 Choices: .k-chips holding .k-chip (pills to circle; .soft for tinted)
-Activities: .k-train (a row of cars: <div class="k-train c1"><span>2</span><span>4</span><span class="empty"></span>…</div>) · .k-arrow (<span class="k-arrow">double</span> draws a labelled arrow) · .k-match (matching with dots: .l and .r cells with an empty <span></span> between, right side shuffled) · .k-table (tables with th headers and empty td cells to fill) · .k-step (<div class="k-step"><b>Step 1</b><span>…</span></div>) · .k-ex (a highlighted worked line) · .k-passage (reading text)
+Activities: .k-train (a row of cars: <div class="k-train c1"><span>2</span><span>4</span><span class="empty"></span>…</div>) · .k-arrow (<span class="k-arrow">double</span> draws a labelled arrow) · .k-match (matching with dots: .l and .r cells with an empty <span></span> between, right side shuffled; give it its own full-width card, the app spreads the rows to leave room for the lines) · .k-table (tables with th headers and empty td cells to fill) · .k-step (<div class="k-step"><b>Step 1</b><span>…</span></div>) · .k-ex (a highlighted worked line) · .k-passage (reading text)
 
 ### Quality: the standard to reach
 
@@ -62,14 +62,16 @@ The tutor's best packs show the bar. Match their QUALITY, never their themes or 
 - A Grade 11 chemistry pack: clean and serious, serif headings, marks per question, "show every step", guided Step 1 / Step 2 / Step 3 before independent questions, big work boxes, Bohr diagrams to draw, explain questions with proper writing space.
 
 What makes them good:
-1. Every section is a DESIGNED ACTIVITY whose shape teaches the skill, not a list of identical rows. Vary the activities within a part.
-2. Colour carries the structure: one slot per section, through everything inside it.
-3. Lay out ACROSS the page as well as down: cards side by side, grids, question and answer on one line. Pages look full but calm, with no big empty gaps.
-4. The quick lesson teaches: a short rule, a worked example, and a picture when it helps, in a tabbed card.
-5. Small help where it's needed: grey hints under a box ("cross out 5", "3 rows of 4", "flip!"), a star on the stretch question.
-6. Answer spaces fit the answer: a box for a number, a line for a word, lines for sentences, a big box for working, a labelled drawing box.
+1. ONE FOCUS PER PAGE. Each page practises one skill (a part that runs over two pages can take one focus per page). Give it 2–3 sections (PART A, B, C) that build up: for example see it, then do it, then a challenge.
+2. Each section is FULL WIDTH and uses ONE kind of activity, designed so its shape teaches the skill (trains for skip counting, ten-frames for taking away, bins for sorting). Never mix different question types in one row or one block; vary the activity between sections, not inside them.
+3. Inside a section every item has the SAME structure, with the answer in the SAME place: rows with the answer at the right, or cards built as <div class="k-card"><div class="k-q">question</div><div class="k-ans">answer chips or box</div></div> (the app lines up every .k-ans along the bottom of the row). Side-by-side cards are welcome when they all match.
+4. Question budget per page: Primary (K–3) about 8–16 quick answers, Intermediate (4–7) about 8–14, Secondary (8–12) about 5–10 questions (use marks). A page should feel full because its activities are roomy, not because it is crowded.
+5. Colour carries the structure: one slot per section, through everything inside it.
+6. The quick lesson teaches: a short rule, a worked example, and a picture when it helps, in a tabbed card.
+7. Small help where it's needed: grey hints under a box ("cross out 5", "3 rows of 4", "flip!"), a star on the stretch question.
+8. Answer spaces fit the answer: a box for a number, a line for a word, lines for sentences, a big box for working, a labelled drawing box.
    Writing a whole sentence (or more) always gets FULL-WIDTH writing lines (.k-lines), one task under another, never side by side in a grid: a young student's handwriting is big. Side by side is only for short answers: a number, one word, chips, a small drawing.
-7. Numbers, words and names feel local (Canadian places and names where it fits).
+9. Numbers, words and names feel local (Canadian places and names where it fits).
 
 ### Tailoring (this matters as much as the math)
 
