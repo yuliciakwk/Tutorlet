@@ -114,20 +114,7 @@ struct EditLessonView: View {
         }
     }
     
-    // Moves the lesson to Past lessons and updates its roadmap topic from the rating.
     func markTaught() {
-        lesson.isPlanned = false
-        if let item = lesson.roadmapTopic {
-            if lesson.rating == "Easy" {
-                item.status = "Mastered"
-            } else if lesson.rating == "Okay" {
-                // Don't undo mastery: an "Okay" review of a mastered topic leaves it Mastered.
-                if item.status != "Mastered" {
-                    item.status = "In progress"
-                }
-            } else {
-                item.status = "Needs review"
-            }
-        }
+        lesson.markTaught()
     }
 }

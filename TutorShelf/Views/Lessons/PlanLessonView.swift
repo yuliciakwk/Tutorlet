@@ -21,7 +21,7 @@ struct PlanLessonView: View {
 
     var lastLesson: Lesson? {
         student.lessons
-            .filter { !$0.isPlanned }
+            .filter(\.isTaught)
             .sorted { $0.date > $1.date }
             .first
     }
@@ -89,7 +89,7 @@ struct PlanLessonView: View {
         switch topic.status {
         case "Needs review":
             let taught = topic.lessons
-                .filter { !$0.isPlanned }
+                .filter(\.isTaught)
                 .sorted { $0.date > $1.date }
             if let last = taught.first {
                 return "Needs review: \(last.rating.lowercased()) on \(last.date.formatted(.dateTime.month(.abbreviated).day()))"

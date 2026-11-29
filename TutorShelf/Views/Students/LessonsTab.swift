@@ -14,7 +14,7 @@ struct LessonsTab: View {
 
     var plannedLessons: [Lesson] {
         student.lessons
-            .filter(\.isPlanned)
+            .filter(\.isUpcoming)
             .sorted { $0.date < $1.date }
     }
 
@@ -25,7 +25,7 @@ struct LessonsTab: View {
 
     var pastLessons: [Lesson] {
         student.lessons
-            .filter { !$0.isPlanned }
+            .filter(\.isTaught)
             .sorted { $0.date > $1.date }
     }
 

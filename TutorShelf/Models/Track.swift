@@ -22,7 +22,7 @@ class Track {
     var nextUnplannedTopic: Topic? {
         let sorted = topics.sorted { a, b in a.order < b.order }
         let isFree: (Topic) -> Bool = { topic in
-            !topic.lessons.contains { $0.isPlanned }
+            !topic.lessons.contains { $0.isUpcoming }
         }
         return sorted.first { $0.status == "Needs review" && isFree($0) }
             ?? sorted.first { $0.status == "In progress" && isFree($0) }

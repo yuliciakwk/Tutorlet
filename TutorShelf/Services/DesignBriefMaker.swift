@@ -46,7 +46,7 @@ enum DesignBriefMaker {
     // Everything the brief needs to know, as plain text.
     static func profile(of student: Student) -> String {
         let notes = student.lessons
-            .filter { !$0.isPlanned }
+            .filter(\.isTaught)
             .sorted { $0.date > $1.date }
             .prefix(4)
             .map { "\($0.date.formatted(date: .abbreviated, time: .omitted)) · \($0.topic) · \($0.rating) · \($0.note)" }

@@ -334,12 +334,12 @@ enum WorksheetGenerator {
 
         // Lessons planned before this one: when a pack is made ahead, these will have been taught first.
         let plannedBefore = student.lessons
-            .filter { $0.isPlanned && $0.date < lesson.date }
+            .filter { $0.isUpcoming && $0.date < lesson.date }
             .sorted { $0.date < $1.date }
             .map(\.topic)
 
         let notes = student.lessons
-            .filter { !$0.isPlanned }
+            .filter(\.isTaught)
             .sorted { $0.date > $1.date }
             .prefix(4)
             .map { "\($0.date.formatted(date: .abbreviated, time: .omitted)) · \($0.topic) · \($0.rating) · \($0.note)" }

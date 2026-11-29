@@ -64,7 +64,7 @@ extension Student {
     // Lessons the tutor gave worksheet feedback on, newest first.
     var lessonsWithFeedback: [Lesson] {
         lessons
-            .filter { !$0.isPlanned && (!$0.packDifficulty.isEmpty || !$0.styleReaction.isEmpty || !$0.nextTimeNote.isEmpty) }
+            .filter { $0.isTaught && (!$0.packDifficulty.isEmpty || !$0.styleReaction.isEmpty || !$0.nextTimeNote.isEmpty) }
             .sorted { $0.date > $1.date }
     }
 
@@ -104,11 +104,11 @@ extension Student {
     // What the last few lessons say about difficulty, for the worksheet prompts: lessons rated
     // Easy (or packs marked Too easy) push the next pack up a step; Struggled / Too hard ease it.
     // The name card's stats and mood line.
-    var pastLessons: [Lesson] { lessons.filter { !$0.isPlanned && $0.date <= Date() }.sorted { $0.date > $1.date } }
+    var pastLessons: [Lesson] { lessons.filter { $0.isTaught && $0.date <= Date() }.sorted { $0.date > $1.date } }
 
     // The next planned lesson, or the next one from the regular weekday and time.
     var nextLessonDate: Date? {
-        if let planned = lessons.filter({ $0.date > Date() }).map(\.date).min() { return planned }
+        if let planned = lessons.filter({ $0.isUpcoming && $0.date > Date() }).map(\.date).min() { return planned }
         guard (1...7).contains(lessonWeekday) else { return nil }
         let time = Calendar.current.dateComponents([.hour, .minute], from: lessonTime)
         var match = DateComponents()
@@ -129,7 +129,7 @@ extension Student {
     }
 
     var difficultySignal: String {
-        let recent = lessons.filter { !$0.isPlanned }.sorted { $0.date > $1.date }.prefix(3)
+        let recent = lessons.filter(\.isTaught).sorted { $0.date > $1.date }.prefix(3)
         guard !recent.isEmpty else { return "no lessons yet: use the grade, working levels and challenge setting" }
         let easy = recent.filter { $0.rating == "Easy" || $0.packDifficulty == "Too easy" }.count
         let hard = recent.filter { $0.rating == "Struggled" || $0.packDifficulty == "Too hard" }.count

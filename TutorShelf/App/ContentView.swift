@@ -39,8 +39,18 @@ struct ContentView: View {
         }
     }
     
+    // Ticked done but no note yet.
     var catchUp: [Lesson] {
-        planned.filter { $0.date < Date() }
+        planned.filter { $0.completedOn != nil }
+    }
+
+    // Today's lessons still to tick, and earlier ones nobody ticked.
+    var todayLessons: [Lesson] {
+        planned.filter { $0.completedOn == nil && Calendar.current.isDateInToday($0.date) }
+    }
+
+    var toConfirm: [Lesson] {
+        planned.filter { $0.completedOn == nil && $0.date < Calendar.current.startOfDay(for: Date()) }
     }
 
     var needsNote: some View {
@@ -78,6 +88,9 @@ struct ContentView: View {
     var studentList: some View {
         ScrollView {
             VStack(spacing: 14) {
+                if !todayLessons.isEmpty || !toConfirm.isEmpty {
+                    LessonCheckInCard(today: todayLessons, toConfirm: toConfirm)
+                }
                 if !catchUp.isEmpty {
                     needsNote
                 }
@@ -160,7 +173,7 @@ struct StudentCard: View {
 
     var nextLesson: Lesson? {
         student.lessons
-            .filter { $0.isPlanned }
+            .filter(\.isUpcoming)
             .sorted { $0.date < $1.date }
             .first
     }
