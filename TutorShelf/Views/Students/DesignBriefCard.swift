@@ -179,7 +179,7 @@ enum PackGist {
         let brief = student.designBrief
         return PageStyle.make(skin: skin(for: student), planPalette: nil, colorLevel: brief?.colorLevel ?? "balanced",
                               icons: brief?.iconStyle ?? "stars", partLabel: "Part",
-                              favorites: student.favoriteColors).palette
+                              favorites: student.favoriteColors, rotation: student.worksheets.count).palette
     }
 
     static func character(for student: Student) -> String? {

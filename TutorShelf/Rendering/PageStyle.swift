@@ -38,10 +38,10 @@ nonisolated struct PageStyle: Equatable {
     // The style for a pack: the skin (plain only when the brief asks for it), the plan's
     // palette if it has one, the brief's colour level and rating icons.
     static func make(skin: String, planPalette: [String: String]?, colorLevel: String,
-                     icons: String, partLabel: String, favorites: String = "") -> PageStyle {
+                     icons: String, partLabel: String, favorites: String = "", rotation: Int = 0) -> PageStyle {
         let skin = skins.contains(skin) ? skin : "classic"
         return PageStyle(skin: skin,
-                         palette: palette(for: skin, from: favoritePalette(favorites, skin: skin) ?? planPalette,
+                         palette: palette(for: skin, from: favoritePalette(favorites, skin: skin, rotation: rotation) ?? planPalette,
                                           colorLevel: colorLevel),
                          icons: ["stars", "hearts", "faces", "circles"].contains(icons) ? icons : "stars",
                          partLabel: partLabel)
@@ -59,12 +59,13 @@ nonisolated struct PageStyle: Equatable {
                     "--c1": "#5B3FD0", "--c2": "#E0457B", "--c3": "#1E9E6A", "--c4": "#F08A00"],
     ]
 
-    // The student's favourite colours (profile chips), each a family of four that print well
-    // under white text. Several picks take turns: the first colour of each, then the rest.
+    // The student's favourite colours, each a family of four that print well under white text.
+    // A pack uses at most two favourites so it never looks like a rainbow; with more picks they
+    // take turns from pack to pack (`rotation` = how many packs the student already has).
     static let colorFamilies: [String: [String]] = [
         "pink":    ["#D45A8F", "#9B6BD1", "#E58A5C", "#4FA3A5"],
         "purple":  ["#8A63C9", "#D45A8F", "#5B7FD6", "#4FA3A5"],
-        "pastels": ["#E07FA5", "#9C8FD9", "#5FAFC2", "#E9A060"],
+        "pastels": ["#5FB89A", "#A08DE0", "#E9997A", "#6FAEDD"],   // mint, lavender, peach, sky
         "blue":    ["#3F7FD1", "#2E9C9A", "#6C63C9", "#E9A23B"],
         "teal":    ["#2E8C85", "#D98A3D", "#5C7FB0", "#6E9B5E"],
         "green":   ["#4E9A57", "#2E8C85", "#E0A21B", "#5C7FB0"],
@@ -75,11 +76,13 @@ nonisolated struct PageStyle: Equatable {
     ]
 
     // nil when no favourite is set (or for plain, which stays black and white).
-    static func favoritePalette(_ favorites: String, skin: String) -> [String: String]? {
+    static func favoritePalette(_ favorites: String, skin: String, rotation: Int = 0) -> [String: String]? {
         guard skin != "plain" else { return nil }
-        let families = favorites.lowercased().split(separator: ",")
+        let all = favorites.lowercased().split(separator: ",")
             .compactMap { colorFamilies[$0.trimmingCharacters(in: .whitespaces)] }
-        guard !families.isEmpty else { return nil }
+        guard !all.isEmpty else { return nil }
+        let start = all.count > 2 ? (rotation * 2) % all.count : 0
+        let families = all.count > 2 ? [all[start], all[(start + 1) % all.count]] : all
         var picked: [String] = []
         for index in 0..<4 {
             for family in families where !picked.contains(family[index]) { picked.append(family[index]) }

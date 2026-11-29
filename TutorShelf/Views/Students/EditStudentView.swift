@@ -95,13 +95,6 @@ struct EditStudentView: View {
                 }
                 .padding(.vertical, 6)
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Favourite colours").font(.rounded(.subheadline, .bold))
-                    ChipPicker(options: ProfileOptions.colors, text: $student.favoriteColors)
-                    Text("Worksheets use these colours. Leave empty to use the style's own.")
-                        .font(.rounded(.caption)).foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 6)
-                VStack(alignment: .leading, spacing: 10) {
                     Text("Learning style").font(.rounded(.subheadline, .bold))
                     ChipPicker(options: ProfileOptions.learningStyles, text: $student.learningStyle)
                     TextField("Anything else about how they learn", text: $student.learningStyle, axis: .vertical)

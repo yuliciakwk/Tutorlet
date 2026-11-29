@@ -7,9 +7,13 @@ struct EditBriefView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var brief: DesignBrief
     @State private var themeText: String
+    @State private var favoriteColors: String
+    private let original: DesignBrief?
 
     init(student: Student) {
         self.student = student
+        original = student.designBrief
+        _favoriteColors = State(initialValue: student.favoriteColors)
         let start = student.designBrief ?? DesignBrief(playfulness: 3, skin: "classic", theme: nil,
                                                        reward: "none", visuals: "balanced",
                                                        tone: "", rationale: "")
@@ -52,6 +56,15 @@ struct EditBriefView: View {
                 Text("Look and feel")
             } footer: {
                 Text("Plain and Classic both print in the Classic style for now.")
+            }
+
+            Section {
+                ChipPicker(options: ProfileOptions.colors, text: $favoriteColors)
+                    .padding(.vertical, 6)
+            } header: {
+                Text("Favourite colours")
+            } footer: {
+                Text("Each pack uses one or two of these, taking turns from pack to pack. Leave empty to use the look's own colours.")
             }
 
             Section("Pages") {
@@ -98,7 +111,13 @@ struct EditBriefView: View {
     }
 
     func save() {
+        student.favoriteColors = favoriteColors
+        // Only colours changed: keep the style as it was (it can still update itself).
         let theme = themeText.trimmingCharacters(in: .whitespaces)
+        var check = brief
+        check.theme = theme.isEmpty ? nil : theme
+        if let original, let a = try? JSONEncoder().encode(original), let b = try? JSONEncoder().encode(check),
+           a == b { return }
         brief.theme = theme.isEmpty ? nil : theme
         brief.editedByTutor = true
         let cleaned = brief.cleaned()

@@ -12,7 +12,6 @@ struct AboutTab: View {
             ("Focus areas", student.focusAreas),
             ("Interests", student.interests),
             ("Learning style", student.learningStyle),
-            ("Favourite colours", student.favoriteColors),
             ("Challenge", student.challenge),
             ("Lessons", lessonSchedule),
             ("Notes", student.notes)

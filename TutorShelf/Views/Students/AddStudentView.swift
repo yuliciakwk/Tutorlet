@@ -13,6 +13,7 @@ struct AddStudentView: View {
     @State private var interests = ""
     @State private var learningStyle = ""
     @State private var notes = ""
+    @State private var favoriteColors = ""
     @State private var format = "In person"
     @State private var lessonMinutes = 60
     @State private var lessonWeekday = 0
@@ -51,6 +52,13 @@ struct AddStudentView: View {
                         Text("On level").tag("On level")
                         Text("Stretch").tag("Stretch")
                     }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Favourite colours").font(.rounded(.subheadline, .bold))
+                        ChipPicker(options: ProfileOptions.colors, text: $favoriteColors)
+                        Text("Their worksheets use these colours. Leave empty to use the style's own.")
+                            .font(.rounded(.caption)).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 6)
                 }
                 Section("About them") {
                     TextField("Strengths", text: $strengths, axis: .vertical)
@@ -94,6 +102,7 @@ struct AddStudentView: View {
                         student.lessonWeekday = lessonWeekday
                         student.lessonTime = lessonTime
                         student.challenge = challenge
+                        student.favoriteColors = favoriteColors
                         context.insert(student)
                         dismiss()
                         student.level = Student.level(forGrade: student.grade)
