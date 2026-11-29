@@ -63,7 +63,7 @@ nonisolated enum BlockRenderer {
         // (game, cozy) has no top margin, so the band starts at the paper's edge.
         var pageClass = "page"
         switch page.blocks.first?.kind {
-        case .cover: pageClass += " fullpage coverpage"
+        case .cover where metrics.style.banded: pageClass += " fullpage coverpage"   // poster: edge to edge
         case .certificate: pageClass += " fullpage certpage"
         case .header where metrics.style.banded: pageClass += " banded"
         default: break

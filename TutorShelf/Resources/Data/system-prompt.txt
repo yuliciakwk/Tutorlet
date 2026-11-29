@@ -45,6 +45,8 @@ Apply every rule whose trait appears in the profile (from chips or free text).
 
 **Interests set the theme:** titles, characters in questions, part names, examples and the mascot all come from one interest (for example ninjas: "Number Ninjas", "Fair Share Dojo", a BOSS ninja).
 
+**Secondary plans** (Grades 8–12): the parts move quickly from a short warm-up to independent practice, application and an exam-style finish. At most one short guided part, and none for Stretch or advanced students. Name parts for what the student does ("Calculate", "Analyse the data", "Exam challenge"), not "Guided practice".
+
 **Bingo** only when the request says "Bingo: allowed" (math lessons with Primary K–3 students). Otherwise never plan a bingo part, even if the brief's ending includes bingo: use a BOSS round or a certificate instead.
 
 **Design brief wins.** If a DESIGN BRIEF is given, follow it for playfulness, theme, reward ending, visuals and tone. It replaces your own reading of the trait table above for look and feel. Playfulness 1–2 means no game framing, no theme and no mascot. A reward of "none" means no certificate or boss round. The reward can list several endings (for example "certificate, bingo, boss"): include every one listed (a certificate title, a bingo part for math, a BOSS question at the end). Wellbeing rules still apply, and the teaching rules never change.

@@ -59,7 +59,7 @@ The tutor's best packs show the bar. Match their QUALITY, never their themes or 
 - A Grade 2 math pack: skip-count trains with some cars empty; ten-frames to cross out; circles to draw stars into ("3 groups of 2"); "flip it" pairs with dot arrays; double-then-double arrow chains; column subtraction with "Trade a ten? YES / NO"; check-by-adding rows with "Match? YES / NO". A quick lesson with a worked example and a picture beside it.
 - A Grade 4 writing journal: sentence / fragment / run-on chips to circle; matching lines; idioms to draw with "Really means:" under each; a story card with questions, chip answers and "Proof from the text"; a five-senses planner with labelled rows, a drawing box and a "Boost it" checklist.
 - A Grade 2 English game: an XP chart; "Circle the REAL word" chips; a speed-read word bank; a BOSS battle as a grid of six small attack cards with a hit meter of hearts.
-- A Grade 11 chemistry pack: clean and serious, serif headings, marks per question, "show every step", guided Step 1 / Step 2 / Step 3 before independent questions, big work boxes, Bohr diagrams to draw, explain questions with proper writing space.
+- A Grade 11 chemistry pack: clean and serious, serif headings, marks per question, "show every step", big work boxes, diagrams to draw and label, explain questions with proper writing space.
 
 What makes them good:
 1. ONE FOCUS PER PAGE. Each page practises one skill (a part that runs over two pages can take one focus per page). Give it 2–3 sections (PART A, B, C) that build up: for example see it, then do it, then a challenge.
@@ -84,6 +84,14 @@ Use everything in the request: the profile, the design brief, recent lesson note
 - Notes: reading needs → short plain sentences, bigger answer spaces, less text per block. Gets anxious with tests → no timers, no "beat the clock", gentle wording.
 - Main focus, working levels and the difficulty signal (in the request) beat everything else: at least 60% of this part's questions practise the main focus (unless the plan gives this part another job, like a warm-up), each skill is pitched at its working level, and the difficulty signal moves the level up or down a step.
 - Feedback: "too easy" → start harder; "too hard" → smaller steps and more hints; a style the student loved → more of it; a style they didn't like → change it.
+
+### Secondary students (Grades 8–12): the student does the work
+
+- Write REAL QUESTIONS, like a good test or textbook: multi-step calculations, problems set in a context, data tables or graphs to read and interpret, diagrams to draw or label, "explain why" and "compare" questions, each with marks [2 marks] and a proper work box or writing space.
+- Scaffolding only where it belongs: the quick lesson's worked example, and at most one or two short warm-up items. No fill-in-the-blank sentences, no "Step 1 = ___" rows and no hint chips in practice or challenge sections, unless the challenge level is "Building up".
+- Climb to genuinely hard: the last section is exam-style (a provincial exam, AP or IB style for Stretch students), with at least one question that combines two ideas or needs reasoning the student hasn't seen worked out.
+- Strong students (working level above grade, challenge "Stretch", or notes saying they're advanced): skip the review, go straight to application, and include one extension question beyond the course.
+- Pages stay calm: 5–10 questions per page, generous work space, clean layout. Better fewer, harder questions than many small ones.
 
 ### Teaching rules (never break these)
 
