@@ -37,7 +37,7 @@ enum WorksheetGeneratorV2 {
             styleNote = await Self.styleNote(context: base)
         }
         await warmed
-        let context = withStyleNote(base, styleNote)
+        let context = withStyleNote(base, styleNote) + pageSpace(metrics(for: student, plan: plan))
 
         // 1. Content: one request per part, all at the same time.
         let total = plan.parts.count
@@ -188,6 +188,22 @@ enum WorksheetGeneratorV2 {
         return note.isEmpty ? nil : String(note.prefix(1500))
     }
 
+    // The real page space for this student's level and needs, so Claude plans each part to fit
+    // instead of guessing ("Primary is about 20% bigger").
+    static func pageSpace(_ metrics: BlockMetrics) -> String {
+        // Game and cozy bands start at the paper's top edge, so they also use the top margin.
+        let band = metrics.style.banded ? metrics.bandHeight - metrics.marginTop : metrics.headingLine + metrics.gap
+        let first = Int(metrics.contentHeight - band - metrics.nameDateHeight - metrics.scoreStripHeight - 3 * metrics.gap)
+        let later = Int(metrics.contentHeight - metrics.gap)
+        return """
+
+
+        PAGE SPACE FOR THIS STUDENT (use these instead of the general numbers in your instructions):
+        The first page of each part holds about \(first)px of blocks; each later page about \(later)px.
+        This student's sizes: text \(Int(metrics.fontSize))px on \(Int(metrics.lineHeight))px lines, answer boxes \(Int(metrics.answerBoxHeight))px tall, writing lines \(Int(metrics.writingLine))px apart. Scale the rough block heights in your instructions by these sizes, and plan each part to fill its pages without running over.
+        """
+    }
+
     static func withStyleNote(_ context: String, _ note: String?) -> String {
         guard let note, !note.isEmpty else { return context }
         return context + """
@@ -247,6 +263,7 @@ enum WorksheetGeneratorV2 {
                     progress: @escaping (String) -> Void) async throws -> (pack: GeneratedPackV2, pdf: Data, tutorPDF: Data) {
         let plan = pack.plan
         let base = try withStyleNote(request(student: student, lesson: lesson, plan: plan), pack.styleNote)
+            + pageSpace(metrics(for: student, plan: plan))
         let context = base + """
 
 
