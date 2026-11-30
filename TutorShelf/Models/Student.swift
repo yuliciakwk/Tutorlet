@@ -126,7 +126,7 @@ extension Student {
     var lastLessonMood: (text: String, symbol: String)? {
         guard let last = pastLessons.first else { return nil }
         let feel: (String, String) = switch last.rating {
-        case "Easy": ("Felt easy", "face.smiling")
+        case "Easy": ("Went well", "face.smiling")
         case "Struggled": ("Found it hard", "cloud.rain")
         default: ("Went okay", "hand.thumbsup")
         }

@@ -21,7 +21,7 @@ struct EditLessonView: View {
             TextField("Focus for this lesson", text: $lesson.focus, axis: .vertical)
             
             Picker("It was", selection: $lesson.rating) {
-                Text("Easy").tag("Easy")
+                Text("Good").tag("Easy")
                 Text("Okay").tag("Okay")
                 Text("Struggled").tag("Struggled")
             }

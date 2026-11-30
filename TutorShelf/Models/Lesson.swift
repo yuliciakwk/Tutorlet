@@ -31,6 +31,9 @@ class Lesson {
 }
 
 extension Lesson {
+    // What the tutor sees: the rating "Easy" is shown as "Good" (still saved as "Easy").
+    var ratingLabel: String { rating == "Easy" ? "Good" : rating }
+
     // Still to teach: planned and not ticked done.
     var isUpcoming: Bool { isPlanned && completedOn == nil }
     // Taught: noted, or ticked done and waiting for its note.

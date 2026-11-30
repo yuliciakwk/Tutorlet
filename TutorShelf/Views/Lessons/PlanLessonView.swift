@@ -112,7 +112,7 @@ struct PlanLessonView: View {
             .font(.rounded(.caption, .bold))
             .foregroundStyle(Theme.secondaryText)
 
-            Text("\(lesson.topic) · \(lesson.rating)")
+            Text("\(lesson.topic) · \(lesson.ratingLabel)")
                 .font(.rounded(.headline, .bold))
 
             if !lesson.note.isEmpty {

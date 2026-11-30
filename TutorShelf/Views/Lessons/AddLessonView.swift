@@ -42,7 +42,7 @@ struct AddLessonView: View {
                 TextField("What you covered", text: $topic)
 
                 Picker("It was", selection: $rating) {
-                    Text("Easy").tag("Easy")
+                    Text("Good").tag("Easy")
                     Text("Okay").tag("Okay")
                     Text("Struggled").tag("Struggled")
                 }

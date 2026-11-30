@@ -55,7 +55,7 @@ enum DesignBriefMaker {
             .filter(\.isTaught)
             .sorted { $0.date > $1.date }
             .prefix(4)
-            .map { "\($0.date.formatted(date: .abbreviated, time: .omitted)) · \($0.topic) · \($0.rating) · \($0.note)" }
+            .map { "\($0.date.formatted(date: .abbreviated, time: .omitted)) · \($0.topic) · \($0.ratingLabel) · \($0.note)" }
 
         var text = """
         STUDENT (no name is shared)

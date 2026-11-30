@@ -185,7 +185,7 @@ struct LessonDoneSheet: View {
             Form {
                 Section("How did it go?") {
                     Picker("It was", selection: $rating) {
-                        Text("Easy").tag("Easy")
+                        Text("Good").tag("Easy")
                         Text("Okay").tag("Okay")
                         Text("Struggled").tag("Struggled")
                     }

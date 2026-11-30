@@ -250,7 +250,7 @@ struct LessonsTab: View {
                 Label("\(lesson.worksheets.count)", systemImage: "paperclip")
                     .font(.caption)
             }
-            Text(lesson.rating)
+            Text(lesson.ratingLabel)
                 .font(.rounded(.caption, .medium))
                 .foregroundStyle(Theme.secondaryText)
         }
