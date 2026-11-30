@@ -7,10 +7,10 @@ enum Theme {
     static let card = Color.white
 
     static let studentColors: [String: Color] = [
-        "peach": Color(hex: 0xFFE1D2),
-        "lavender": Color(hex: 0xE5DDFB),
-        "mint": Color(hex: 0xD5F0E3),
-        "sky": Color(hex: 0xD6E8FB)
+        "peach": Color(hex: 0xFFCFB8),
+        "lavender": Color(hex: 0xD8CAFA),
+        "mint": Color(hex: 0xC0EAD3),
+        "sky": Color(hex: 0xC4DDFA)
     ]
     static let colorOrder = ["peach", "lavender", "mint", "sky"]
 

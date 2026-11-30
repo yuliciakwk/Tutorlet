@@ -75,7 +75,7 @@ struct ContentView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: 0xFBEBCF), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color(hex: 0xFBE0AE), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
     
     var studentList: some View {
