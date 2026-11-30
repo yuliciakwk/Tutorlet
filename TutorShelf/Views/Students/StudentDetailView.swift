@@ -156,10 +156,13 @@ struct StudentTabBar: View {
                 Button {
                     withAnimation(.snappy) { selection = tab }
                 } label: {
+                    // Each tab is at least as wide as its word (so "Worksheets" never squashes on a
+                    // phone); the rest of the width is shared, so on iPad they stay equal.
                     Text(tab.rawValue)
                         .font(.rounded(.subheadline, .bold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 6)
+                        .fixedSize()
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(isSelected ? Color.white : Theme.secondaryText)
                         .background(isSelected ? Theme.ink : Color.clear,
