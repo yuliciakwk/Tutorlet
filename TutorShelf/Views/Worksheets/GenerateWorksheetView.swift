@@ -380,6 +380,10 @@ struct GenerateWorksheetView: View {
     // Moves on from the waiting screen, unless the tutor is playing: then the result waits
     // behind a banner until they tap it.
     func finish(_ next: Stage) {
+        if next == .preview {
+            let name = lesson.student?.name.split(separator: " ").first.map(String.init) ?? "Your student"
+            LessonReminders.packReady(for: name)      // only shows when the tutor is in another app
+        }
         if stage == .writing && playing {
             readyStage = next
         } else {
