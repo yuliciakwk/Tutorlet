@@ -101,8 +101,9 @@ extension Student {
         return Calendar.current.nextDate(after: start, matching: match, matchingPolicy: .nextTime)
     }
     // What the challenge level means, written for the AI prompts.
-    // What the last few lessons say about difficulty, for the worksheet prompts: lessons rated
-    // Easy (or packs marked Too easy) push the next pack up a step; Struggled / Too hard ease it.
+    // What the last few lessons say about difficulty, for the worksheet prompts: packs marked
+    // Too easy push the next pack up a step (a lesson rated Good only marks its topic mastered);
+    // Struggled / Too hard ease it.
     // The name card's stats and mood line.
     var pastLessons: [Lesson] { lessons.filter { $0.isTaught && $0.date <= Date() }.sorted { $0.date > $1.date } }
 
@@ -137,17 +138,17 @@ extension Student {
     var difficultySignal: String {
         let recent = lessons.filter(\.isTaught).sorted { $0.date > $1.date }.prefix(3)
         guard !recent.isEmpty else { return "no lessons yet: use the grade, working levels and challenge setting" }
-        let easy = recent.filter { $0.rating == "Easy" || $0.packDifficulty == "Too easy" }.count
+        let easy = recent.filter { $0.packDifficulty == "Too easy" }.count
         let hard = recent.filter { $0.rating == "Struggled" || $0.packDifficulty == "Too hard" }.count
         let total = recent.count
         if easy >= 2 && hard == 0 {
-            return "the last \(total) lessons were mostly EASY (\(easy) of \(total)): pitch this pack one clear step harder than the grade and challenge setting suggest, with less review"
+            return "the tutor marked \(easy) of the last \(total) packs TOO EASY: pitch this pack one clear step harder than the grade and challenge setting suggest, with less review"
         }
         if hard >= 2 && easy == 0 {
             return "the student STRUGGLED in \(hard) of the last \(total) lessons: pitch this pack one step easier, with smaller steps and more worked examples"
         }
         if easy == 1 && hard == 0 {
-            return "the last lesson felt easy: lean slightly harder"
+            return "the tutor marked a recent pack too easy: lean slightly harder"
         }
         return "recent lessons were about right: keep the level"
     }
