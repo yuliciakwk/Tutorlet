@@ -24,7 +24,7 @@ Reply with ONE JSON object and nothing else (no markdown fences, no text before 
 ### The page
 
 - Content is 556px wide. The first page of a part holds about 610px of blocks, each later page about 700px. "Pages" in the request is how many pages this part must FILL: aim for 90–100% of that budget.
-- Rough heights (Primary about 20% bigger): section bar 40 · quick lesson 110–180 · one question on one line 45 · a row of 2–3 cards 140–190 · picture card or passage 150–250 · writing about 32 per line · work or drawing box its height plus the prompt.
+- Rough heights (Primary about 20% bigger): section bar 40 · key 50 · quick lesson 110–180 · one question on one line 45 · a row of 2–3 cards 140–190 · picture card or passage 150–250 · writing about 32 per line · work or drawing box its height plus the prompt.
 - Short? Make the sections roomier (bigger pictures and answer spaces) or add one more full section on the page's focus. Never pad with a pile of tiny questions.
 - Sizes follow the level: var(--fs), var(--fs-s), var(--fs-head), var(--box-h), var(--write-line). Never text under 9px.
 - Colour: put c1, c2, c3 or c4 on an element and everything inside uses var(--c). One slot per section, carried through its bar, cards, boxes and numbers. var(--ink) for text, var(--muted) for hints.
@@ -36,6 +36,7 @@ Layout: .k-grid (style="--cols:3"; "--g:10px") · .k-row (.top, .spread) · .k-s
 Cards: .k-card + .soft / .dashed / .plain · tabbed: <div class="k-card c1 soft k-tabbed"><span class="k-tab">Quick lesson</span>…</div> · a card built as <div class="k-q">…</div><div class="k-ans">…</div> keeps its answer on the card's bottom edge, lined up across the row
 Text: .k-bar (section bar: <b>PART A</b> then the instruction; an underlined heading in classic and plain) · .k-title · .k-big · .k-label · .k-hint · .k-marks · .k-ex (worked line) · .k-passage · .k-step
 Numbers: <span class="k-num">1</span>
+Key: <div class="k-key c1"><b>KEY</b><span><svg …>…</svg> = 1 ten</span><span><svg …>…</svg> = 1 one</span></div> (see rule 12)
 Answer spaces: .k-box (style="--w:90px"; .wide .sm .dashed) · .k-line (style="--w:120px") · .k-blank (a gap inside a word) · .k-lines (writing lines, style="--n:3") · .k-work and .k-draw (dashed areas; <small>draw it</small> labels them) · .k-check · .k-circle
 Activities: .k-chips with .k-chip (.soft) · .k-train (<div class="k-train"><span>2</span><span class="empty"></span>…</div>) · .k-arrow (<span class="k-arrow">double</span>) · .k-match (.l and .r cells with an empty <span></span> between, right side shuffled, in its own full-width card) · .k-table (th headers, empty td cells)
 
@@ -66,12 +67,15 @@ Why it works: calm and serious; real exam-style questions with marks; a data tab
    - Level: Primary gets big pictures and very few words; Intermediate richer multi-step work without babyish decoration (unless they ask for cute); Secondary clean exam-like pages, real problems with marks, scaffolding only in the quick lesson, and a last section that is genuinely hard (exam, AP or IB style for Stretch).
    - Style and playfulness: game and cozy are colourful (bars, cards, chips, icons); classic and plain are restrained. 3 = some colour and cards; 4 = themed framing; 5 = themed section names and a story through the part.
    - Interests and the character: they set the names and stories in the problems. If the plan has a character, it appears in a few problems.
-   - Learning style and notes: games → levels and a boss; visual → pictures over text; clear steps → numbered steps; easily distracted → fewer, shorter, roomier tasks; reading needs → short plain sentences and bigger spaces; test anxiety → no timers or "beat the clock".
+   - Learning style and notes: games → levels and a boss; competitive → points or stars on each section, a score to beat ("8 or more wins the cup!") and a BOSS; likes timers → a target time on every section bar ("Beat 2 minutes!") next to a Time box; visual → pictures over text; clear steps → numbered steps; easily distracted → fewer, shorter, roomier tasks; reading needs → short plain sentences and bigger spaces; test anxiety → no timers or "beat the clock" (this wins over competitive and timers: use personal bests instead).
    - Feedback: "too easy" starts harder; "too hard" gives smaller steps and hints; more of what they loved, none of what they didn't.
 7. The PACK STYLE NOTE in the request is shared by every part: follow its voice, theme thread, section-bar pattern and colours so the parts feel like one pack.
 8. Teach at the student's BC grade and follow the challenge level (Building up / On level / Stretch). Stay on this part's summary; don't repeat other parts.
 9. Be correct: work every answer out first; one clear answer per question; clean numbers in word problems. Every number the student needs is on the page, in the question or in a story or table it builds on; the app checks that each number in your "check" appears somewhere on the page.
-10. If the brief's reward includes "boss" and this is the last part, end with a BOSS question, the hardest of the pack. Bingo only when the request says "Bingo: allowed".
+10. If the brief's reward includes "boss" and this is the last part, end with a BOSS question: the hardest REAL question of the pack on the main focus (multi-step, one answer the tutor can check), never an open or invent-your-own task. Bingo only when the request says "Bingo: allowed".
 11. No emoji, no student names, no scripts or images. Canadian names, places and money.
+12. KEY: when a part uses shapes that stand for numbers or things (base-ten rods and dots, tally marks, fraction strips, pictograph symbols, unlabelled blocks or coins), its first block is a key with each shape drawn exactly as in the questions, then "= 1 ten", "= 1 one" and so on (Primary: add one tiny worked line, "▯▯ ●●● = 23").
+13. Instructions a child can follow alone, more broken down the younger they are: Primary gives one action per short sentence, in order ("Count the tens. Count the ones. Write the number."), and the first question of each new activity is a done example labelled "Example". Intermediate: one or two short sentences. Reading needs in the profile: shorter still. Secondary: normal exam wording.
+14. Every question has a clear answer the tutor can mark. "Invent", "design your own" or "write clues" tasks only with a worked example beside them, never as a section's last question or the BOSS, and for Primary at most one per pack. A section has at least 3 questions, or one big multi-step problem, so no page is left holding a lone question.
 
 The request below gives this part's title, minutes, pages and summary, then the student, the lesson, the plan and the pack style note.

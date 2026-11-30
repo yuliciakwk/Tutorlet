@@ -25,6 +25,15 @@
 
 /* Cards, tabbed cards, grids, rows */
 .k-card { position: relative; padding: 10px 12px; border: 1.5px solid var(--c); border-radius: var(--radius); background: #FFFFFF; }
+/* Key: what each shape stands for, at the top of a part that uses picture models */
+.k-key {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 8px 14px;
+  border: 1.5px dashed var(--c); border-radius: var(--radius); background: color-mix(in srgb, var(--c) 7%, #FFFFFF);
+  font-size: var(--fs); font-weight: 600; color: var(--ink);
+}
+.k-key > b { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; color: var(--c); }
+.k-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.k-key svg { flex: none; }
 .k-card.soft, .k-soft { background: color-mix(in srgb, var(--c) 10%, #FFFFFF); }
 .k-card.dashed { border-style: dashed; }
 .k-card.plain { border-color: var(--rule); }
