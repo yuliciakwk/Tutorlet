@@ -6,6 +6,9 @@ struct ReportView: View {
     @State private var month = Date()
     @State private var previewURL: URL?
     @State private var showingDetails = false
+    @State private var drafting = false
+    @State private var draftFailed = false
+    @State private var confirmingRedraft = false
 
     @AppStorage("tutorName") private var tutorName = ""
     @AppStorage("tutorEmail") private var tutorEmail = ""
@@ -80,6 +83,33 @@ struct ReportView: View {
                     .padding(10)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
+                if drafting {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Writing a draft…").font(.rounded(.subheadline, .medium))
+                    }
+                } else if !lessons.isEmpty {
+                    Button {
+                        if overview.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Task { await draftOverview() }
+                        } else {
+                            confirmingRedraft = true
+                        }
+                    } label: {
+                        Label("Draft from this month's notes", systemImage: "sparkles").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .confirmationDialog("Replace your overview with a new draft?", isPresented: $confirmingRedraft,
+                                        titleVisibility: .visible) {
+                        Button("Replace with a draft", role: .destructive) { Task { await draftOverview() } }
+                    }
+                }
+                if draftFailed {
+                    Text("Couldn't write a draft just now. Try again in a moment.")
+                        .font(.rounded(.footnote, .medium))
+                        .foregroundStyle(.red)
+                }
+
                 // The notes the PDF will show, so the tutor can see them here. Tap one to edit it.
                 Text("Lesson notes in this report")
                     .font(.rounded(.headline, .heavy))
@@ -145,6 +175,42 @@ struct ReportView: View {
             TutorDetailsView()
         }
         .quickLookPreview($previewURL)
+    }
+
+    // A short, warm overview from this month's shared notes, for the tutor to edit. The student's
+    // name never leaves the device: Claude writes NAME and the app puts the first name back.
+    func draftOverview() async {
+        drafting = true
+        draftFailed = false
+        defer { drafting = false }
+        let system = """
+        You write the overview at the top of a private tutor's monthly report to a student's parents.
+        3 to 4 short sentences, warm and specific, in plain words and Canadian spelling, written as the tutor ("we", "I").
+        Say what the student worked on this month, one real strength or improvement the notes show, and what comes next.
+        Use only what the notes say; never invent progress, scores or events. Frame any struggle as something we're working on.
+        Call the student NAME. Reply with the overview text only.
+        """
+        let notes = lessons.map {
+            "- \($0.date.formatted(.dateTime.month(.abbreviated).day())) · \($0.topic) · \($0.rating == "Easy" ? "went well" : $0.rating == "Struggled" ? "struggled" : "went okay") · \($0.note)"
+        }.joined(separator: "\n")
+        let prompt = """
+        Month: \(monthTitle)
+        Grade: \(student.grade)    Subjects: \(student.subjects)
+        Lesson notes shared with parents:
+        \(notes)
+        Next on the roadmap: \(lookingAhead.isEmpty ? "not set" : lookingAhead.joined(separator: "; "))
+        """
+        do {
+            let reply = try await ClaudeClient.ask(system: system,
+                                                   prompt: WorksheetGenerator.scrub(prompt, name: student.name),
+                                                   maxTokens: 500, timeout: 60, model: ClaudeClient.fastModel,
+                                                   effort: "low", label: "report overview")
+            let first = student.name.split(separator: " ").first.map(String.init) ?? student.name
+            overview.wrappedValue = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: "NAME", with: first)
+        } catch {
+            draftFailed = true
+        }
     }
 
     func changeMonth(by amount: Int) {
