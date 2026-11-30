@@ -249,7 +249,7 @@ struct TrackCard: View {
         case "In progress":
             return Theme.studentColors["lavender"] ?? Theme.card
         case "Needs review":
-            return Color(hex: 0xFBEBCF)
+            return Color(hex: 0xFBE0AE)
         default:
             return Theme.background
         }
