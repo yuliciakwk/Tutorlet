@@ -182,7 +182,8 @@ enum PackGist {
         let brief = student.designBrief
         return PageStyle.make(skin: skin(for: student), planPalette: nil, colorLevel: brief?.colorLevel ?? "balanced",
                               icons: brief?.iconStyle ?? "stars", partLabel: "Part",
-                              favorites: student.favoriteColors, tone: tone(for: student)).palette
+                              favorites: student.favoriteColors, tone: tone(for: student),
+                              rotation: student.worksheets.count).palette
     }
 
     static func tone(for student: Student) -> String {
@@ -193,7 +194,11 @@ enum PackGist {
     // The pack's colours in order, for the preview: favourites, or the look's own two.
     static func colors(for student: Student) -> [String] {
         let skin = skin(for: student)
-        let picks = PageStyle.favoriteColors(student.favoriteColors)
+        var picks = PageStyle.favoriteColors(student.favoriteColors)
+        if picks.count >= 3 {
+            let start = student.worksheets.count % picks.count
+            picks = Array(picks[start...] + picks[..<start])
+        }
         if skin != "plain", !picks.isEmpty {
             return picks.map { PageStyle.finish($0, skin: skin, tone: tone(for: student)) }
         }

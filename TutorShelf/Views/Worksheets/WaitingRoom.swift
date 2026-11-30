@@ -42,12 +42,14 @@ enum MergeGameStore {
     }
 }
 
-// The game itself: merge-game.html in a web view. It tells the app when it's ready and sends
-// the board after every move, so the app can save it.
+// The game itself: merge-game.html in a web view. It loads as soon as the waiting screen
+// appears (hidden), so tapping Play starts it at once. It sends the board after every move,
+// so the app can save it.
 struct MergeGameView: UIViewRepresentable {
-    let startJSON: String     // {"pack":2} for a new game, or {"state":{…}} to continue
+    let startJSON: String?    // set when the tutor taps Play: {"pack":2} or {"state":{…}}
+    let onStarted: () -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(startJSON: startJSON) }
+    func makeCoordinator() -> Coordinator { Coordinator(onStarted: onStarted) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -64,17 +66,35 @@ struct MergeGameView: UIViewRepresentable {
         return webView
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        context.coordinator.request(startJSON)
+    }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "game")
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler {
-        let startJSON: String
+        let onStarted: () -> Void
         weak var webView: WKWebView?
+        private var ready = false
+        private var pending: String?
+        private var started = false
 
-        init(startJSON: String) { self.startJSON = startJSON }
+        init(onStarted: @escaping () -> Void) { self.onStarted = onStarted }
+
+        // Starts the game once both the page is ready and Play was tapped, whichever comes last.
+        func request(_ json: String?) {
+            guard let json, !started else { return }
+            pending = json
+            startIfReady()
+        }
+
+        private func startIfReady() {
+            guard ready, let pending, !started else { return }
+            started = true
+            webView?.evaluateJavaScript("startGame(\(pending))")
+        }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let text = message.body as? String,
@@ -82,7 +102,10 @@ struct MergeGameView: UIViewRepresentable {
                   let type = object["type"] as? String else { return }
             switch type {
             case "ready":
-                webView?.evaluateJavaScript("startGame(\(startJSON))")
+                ready = true
+                startIfReady()
+            case "started":
+                onStarted()
             case "save":
                 if let state = object["state"],
                    let data = try? JSONSerialization.data(withJSONObject: state),
@@ -106,6 +129,7 @@ struct WaitingRoom: View {
     @Binding var playing: Bool
 
     @State private var startJSON: String?
+    @State private var shown = false        // the game has drawn its board (fades in over the placeholder)
     @State private var saved = MergeGameStore.load()
     @State private var newPack = MergeGameStore.randomPack(excluding: MergeGameStore.load()?.game.pack)
 
@@ -127,14 +151,24 @@ struct WaitingRoom: View {
                 VStack(spacing: 14) {
                     if readyToOpen { banner }
                     progressCard
-                    if playing, let startJSON {
-                        // The board fits the space left on screen (the page sizes it to fit).
-                        MergeGameView(startJSON: startJSON)
-                            .frame(maxWidth: 460)
-                            .frame(height: max(380, min(560, geo.size.height - (readyToOpen ? 270 : 190))))
-                    } else {
+                    if !playing {
                         inviteCard
+                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                     }
+                    // Always there (loading quietly) so Play starts at once; it opens up when playing.
+                    // The board fits the space left on screen (the page sizes it to fit).
+                    let height = max(380, min(560, geo.size.height - (readyToOpen ? 270 : 190)))
+                    ZStack(alignment: .top) {
+                        if playing && !shown { BoardPlaceholder(width: min(440, height - 100, geo.size.width - 44)) }
+                        MergeGameView(startJSON: startJSON) {
+                            withAnimation(.easeOut(duration: 0.3)) { shown = true }
+                        }
+                        .opacity(shown ? 1 : 0)
+                    }
+                    .frame(maxWidth: 460)
+                    .frame(height: playing ? height : 0)
+                    .clipped()
+                    .allowsHitTesting(playing)
                 }
                 .padding(20)
                 .frame(maxWidth: 560)
@@ -247,7 +281,31 @@ struct WaitingRoom: View {
     }
 
     func begin(_ json: String) {
+        withAnimation(.spring(duration: 0.45, bounce: 0.15)) { playing = true }
         startJSON = json
-        withAnimation(.snappy) { playing = true }
+    }
+}
+
+// A soft empty board shown for the moment before the game draws, so opening it never flashes.
+struct BoardPlaceholder: View {
+    let width: CGFloat
+
+    var body: some View {
+        let cell = (width - 16 - 24) / 4
+        VStack(spacing: 8) {
+            ForEach(0..<4, id: \.self) { _ in
+                HStack(spacing: 8) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(Color(hex: 0xF4F2F9))
+                            .frame(width: cell, height: cell)
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background(Color(hex: 0xE3DFEE), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.top, 38)
+        .accessibilityHidden(true)
     }
 }

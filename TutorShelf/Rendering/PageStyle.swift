@@ -42,14 +42,21 @@ nonisolated struct PageStyle: Equatable {
     // The style for a pack: the skin (plain only when the brief asks for it), the plan's
     // palette if it has one, the brief's colour level and rating icons.
     static func make(skin: String, planPalette: [String: String]?, colorLevel: String,
-                     icons: String, partLabel: String, favorites: String = "", tone: String = "classic") -> PageStyle {
+                     icons: String, partLabel: String, favorites: String = "", tone: String = "classic",
+                     rotation: Int = 0) -> PageStyle {
         let skin = skins.contains(skin) ? skin : "classic"
         // Classic and plain pages use colour for text (headings, numbers), so no pastel or bright there.
         let tone = (skin == "cozy" || skin == "game") && ["pastel", "bright"].contains(tone) ? tone : "classic"
         var style = PageStyle(skin: skin, icons: ["stars", "hearts", "faces", "circles"].contains(icons) ? icons : "stars",
                               partLabel: partLabel)
         style.tone = tone
-        let picks = favoriteColors(favorites)
+        // With 3–4 colours each new pack starts from the next one (`rotation` = packs made so far),
+        // so every colour gets to lead.
+        var picks = favoriteColors(favorites)
+        if picks.count >= 3 {
+            let start = rotation % picks.count
+            picks = Array(picks[start...] + picks[..<start])
+        }
         if skin != "plain", !picks.isEmpty {
             style.palette = favoritePalette(picks, skin: skin, tone: tone)
             if picks.count >= 3 { style.partPalettes = picks.map { shades($0, skin: skin, tone: tone) } }

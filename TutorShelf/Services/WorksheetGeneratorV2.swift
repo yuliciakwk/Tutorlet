@@ -477,7 +477,8 @@ enum WorksheetGeneratorV2 {
                                        partLabel: plan.partLabel ?? "Part",
                                        favorites: student.favoriteColors,
                                        tone: brief?.resolvedTone(level: student.level)
-                                           ?? DesignBrief.defaultTone(skin: skin, level: student.level))
+                                           ?? DesignBrief.defaultTone(skin: skin, level: student.level),
+                                       rotation: student.worksheets.count)
         // What the student likes, wherever the tutor wrote it: interests, the brief's theme, notes.
         let likes = [student.interests, brief?.theme ?? "", student.notes].joined(separator: ". ")
         let mascotName = Mascots.name(plan: plan, brief: brief, interests: student.interests, likes: likes,

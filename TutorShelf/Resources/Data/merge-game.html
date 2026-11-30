@@ -5,6 +5,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 html, body { background: transparent; font-family: ui-rounded, -apple-system, system-ui, sans-serif; color: #1E1B2E; overflow: hidden; }
 .wrap { max-width: min(440px, calc(100vh - 100px)); margin: 0 auto; padding: 4px 2px 8px; }
+.wrap { opacity: 0; transform: translateY(8px); transition: opacity .35s ease, transform .35s ease; }
+.wrap.on { opacity: 1; transform: none; }
 .head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 10px; }
 .head b { font-size: 18px; font-weight: 700; }
 .head span { font-size: 13px; color: #4F4A63; }
@@ -122,6 +124,10 @@ window.startGame = function (cfg) {
     fresh = []; merged = []; draw();
     if (!canMove()) { document.getElementById('overNote').textContent = 'You grew up to: ' + PACKS[pack].tiles[best].name; document.getElementById('over').style.display = 'flex'; }
   } else newGame(cfg.pack || 0);
+  // Fade in, with the first tiles popping in one after another.
+  grid.forEach((v, i) => { if (v >= 0) cells[i].className = 'cell new'; });
+  requestAnimationFrame(() => document.querySelector('.wrap').classList.add('on'));
+  post({ type: 'started' });
 };
 document.getElementById('again').onclick = () => {
   let p; do { p = Math.floor(Math.random() * PACKS.length); } while (p === pack && PACKS.length > 1);
