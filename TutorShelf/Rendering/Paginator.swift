@@ -834,7 +834,10 @@ nonisolated enum Paginator {
     static func bodyBlocks(for part: PartContent, metrics: BlockMetrics) -> (blocks: [PageBlock], questions: Int) {
         // Claude-designed parts: its pieces in order; the question count comes from its answers.
         if part.isDesigned {
-            let questions = (part.answers ?? []).map(\.n).max() ?? (part.answers ?? []).count
+            // The numbers actually drawn (the .k-num circles), so the score matches the page;
+            // the answers only when no numbers can be found.
+            let drawn = Set(part.drawnNumbers)
+            let questions = drawn.isEmpty ? ((part.answers ?? []).map(\.n).max() ?? (part.answers ?? []).count) : drawn.count
             return ((part.designed ?? []).map { PageBlock(.designed($0), metrics: metrics) }, questions)
         }
         var blocks: [PageBlock] = []

@@ -752,6 +752,18 @@ nonisolated extension PartContent {
         return copy.renumbered()
     }
 
+    // The question numbers drawn in the part's .k-num circles, in page order.
+    var drawnNumbers: [Int] {
+        guard let blocks = designed,
+              let regex = try? NSRegularExpression(pattern: #"class="k-num"[^>]*>\s*(\d+)\s*<"#) else { return [] }
+        return blocks.flatMap { block -> [Int] in
+            let html = block.html
+            return regex.matches(in: html, range: NSRange(html.startIndex..., in: html)).compactMap { match in
+                Range(match.range(at: 1), in: html).flatMap { Int(html[$0]) }
+            }
+        }
+    }
+
     // Numbers the questions 1, 2, 3… again (the .k-num circles) and keeps only the answers whose
     // questions are still there. Left alone when the answers don't follow the .k-num numbers.
     func renumbered() -> PartContent {
