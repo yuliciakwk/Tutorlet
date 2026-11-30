@@ -80,9 +80,39 @@ struct ReportView: View {
                     .padding(10)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-                Text("\(lessons.count) shared lesson notes this month. To change a note, edit the lesson.")
-                    .font(.rounded(.footnote, .medium))
-                    .foregroundStyle(Theme.secondaryText)
+                // The notes the PDF will show, so the tutor can see them here. Tap one to edit it.
+                Text("Lesson notes in this report")
+                    .font(.rounded(.headline, .heavy))
+                    .padding(.top, 4)
+                if lessons.isEmpty {
+                    Text("No shared lesson notes this month. Notes you write when you tick a lesson done show up here.")
+                        .font(.rounded(.footnote, .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                } else {
+                    VStack(spacing: 8) {
+                        ForEach(lessons) { lesson in
+                            NavigationLink {
+                                EditLessonView(lesson: lesson)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("\(lesson.date.formatted(.dateTime.month(.abbreviated).day())) · \(lesson.topic)")
+                                        .font(.rounded(.subheadline, .bold))
+                                    Text(lesson.note.isEmpty ? "No note" : lesson.note)
+                                        .font(.rounded(.subheadline))
+                                        .foregroundStyle(Theme.secondaryText)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Text("Tap a note to change it, or to keep it out of the report.")
+                        .font(.rounded(.footnote, .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                }
 
                 if tutorName.isEmpty {
                     Button {
