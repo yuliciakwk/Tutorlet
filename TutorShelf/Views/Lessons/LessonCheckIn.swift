@@ -156,6 +156,7 @@ struct LessonFeedback {
     var rating = ""
     var pack = ""
     var note = ""
+    var share = true        // the note goes in the parent report
 
     // Ticks the lesson done. With a note it's finished; without one it waits in Needs a note.
     func apply(to lesson: Lesson) {
@@ -164,6 +165,7 @@ struct LessonFeedback {
         if !pack.isEmpty { lesson.packDifficulty = pack }
         if !note.isEmpty {
             lesson.note = note
+            lesson.shareWithParents = share
             lesson.markTaught()
         }
     }
@@ -177,6 +179,7 @@ struct LessonDoneSheet: View {
     @State private var rating = ""
     @State private var pack = ""
     @State private var note = ""
+    @State private var share = true
 
     var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -203,9 +206,13 @@ struct LessonDoneSheet: View {
                 }
                 Section {
                     TextField("A line for the lesson note (optional)", text: $note, axis: .vertical)
+                    if !trimmedNote.isEmpty {
+                        Toggle("Share with parents", isOn: $share)
+                    }
                 } footer: {
-                    Text(trimmedNote.isEmpty ? "Everything here is optional. Without a note, this lesson waits in Needs a note. Notes are shared in the monthly report."
-                                             : "Shared in the monthly report. For private notes, edit the lesson later.")
+                    Text(trimmedNote.isEmpty ? "Everything here is optional. Without a note, this lesson waits in Needs a note."
+                         : share ? "This note goes in the monthly parent report."
+                         : "Private: this note stays out of parent reports.")
                 }
             }
             .font(.rounded(.body))
@@ -223,7 +230,7 @@ struct LessonDoneSheet: View {
     }
 
     func save() {
-        let feedback = LessonFeedback(rating: rating, pack: pack, note: trimmedNote)
+        let feedback = LessonFeedback(rating: rating, pack: pack, note: trimmedNote, share: share)
         if let onSave { onSave(feedback) } else { feedback.apply(to: lesson) }
         dismiss()
     }
