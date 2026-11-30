@@ -155,11 +155,9 @@ nonisolated enum BlockRenderer {
         case .header(let title, let minutes, let number):
             // The badge ("LEVEL 2") only shows in the game skin.
             let badge = "<div class=\"badge\"><small>\(escape(metrics.style.partLabel.uppercased()))</small><b>\(number)</b></div>"
-            // Timed packs: the student writes their time next to the target.
-            let clock = metrics.style.timed ? " · My time <span class=\"tline\"></span> min" : ""
             let mascot = metrics.style.mascot.map { "<div class=\"mascot\">\($0)</div>" } ?? ""
             return "<div class=\"hdr\">\(badge)<div class=\"htext\"><h1>\(escape(title))</h1>"
-                + "<div class=\"meta\">\(minutes) minutes\(clock)</div></div>\(mascot)</div>"
+                + "<div class=\"meta\">\(minutes) minutes</div></div>\(mascot)</div>"
 
         case .continued(let title):
             return "<div class=\"hdr cont\"><div class=\"meta\">\(escape(title)) · continued</div></div>"
@@ -252,6 +250,8 @@ nonisolated enum BlockRenderer {
         case .scoreStrip(let questions):
             return "<div class=\"score\"><span class=\"label\">\(escape(metrics.style.scoreLabel))</span>"
                 + "<span class=\"stars\">\(ratingIcons(metrics.style.icons))</span>"
+                // Timed packs: one place for the time, the same on every part.
+                + (metrics.style.timed ? "<span>My time <span class=\"line\"></span> min</span>" : "")
                 + (metrics.style.showScore ? "<span>Score <span class=\"line\"></span> / \(questions)</span>" : "") + "</div>"
         }
     }
@@ -473,8 +473,7 @@ nonisolated enum BlockRenderer {
     static func bandHTML(title: String, minutes: Int, number: Int, metrics: BlockMetrics) -> String {
         let style = metrics.style
         let gameMinutes = style.skin == "game" && style.mascot != nil ? "\(minutes) min" : ""
-        let clock = style.timed ? "<p>\(gameMinutes.isEmpty ? "" : gameMinutes + " · ")My time <span class=\"tline\"></span> min</p>"
-            : gameMinutes.isEmpty ? "" : "<p>\(gameMinutes)</p>"
+        let clock = gameMinutes.isEmpty ? "" : "<p>\(gameMinutes)</p>"
         // Cozy: the part's animal friend in a soft circle. Game: the pack's hero in a white circle.
         let friend = style.partMascots.isEmpty ? style.mascot : style.partMascots[(max(number, 1) - 1) % style.partMascots.count]
         let ring = style.skin == "cozy" ? (friend.map { "<div class=\"ring\">\($0)</div>" } ?? "")

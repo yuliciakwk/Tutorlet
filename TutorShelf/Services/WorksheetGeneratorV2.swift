@@ -526,7 +526,9 @@ enum WorksheetGeneratorV2 {
 
         let studentNeeds = Self.needs(for: student)
         metrics.apply(studentNeeds)
-        metrics.style.timed = (plan.timed ?? false) && !studentNeeds.anxious
+        // "Likes timers" in the profile always gets the time box; the plan can add it too.
+        let likesTimers = (student.learningStyle + " " + student.notes).lowercased().contains("timer")
+        metrics.style.timed = (plan.timed == true || likesTimers) && !studentNeeds.anxious
         metrics.style.scratchLabel = student.subjects.lowercased().contains("math") ? "Working space" : "Notes"
         metrics.style.showScore = !studentNeeds.anxious
         if student.level == "Secondary" { metrics.style.certificateSubtitle = "of achievement" }

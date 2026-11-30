@@ -30,7 +30,7 @@ Apply every rule whose trait appears in the profile (from chips or free text).
 | Trait | Do |
 |---|---|
 | Competitive | Score boxes on each page, a BOSS question, stars or points, badges per part |
-| Likes timers | `timed: true`, add "beat N seconds" challenges and a Time box |
+| Likes timers | `timed: true` and "beat N seconds" targets on the section bars (the app adds one "My time" box per part) |
 | Loves games | Game framing: levels or missions, XP chart, playful part titles |
 | Needs short tasks | Fewer questions per part, more parts, quick wins first |
 | Visual learner | Diagrams, sorting bins, matching, draw-it boxes; less dense text |
