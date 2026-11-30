@@ -68,7 +68,9 @@ I've tutored 25+ students from Grade 1 to Grade 11 over five years. The best les
 
 ## What's next
 
-- Slides for online lessons, from the same packs
+- A proper Mac app: real windows, menus and a layout that resizes
+- Notifications with Apple's UserNotifications: lesson reminders, notes still to write, and "your pack is ready"
+- Slides for online lessons and screen sharing, made from the same packs
 - iCloud sync between iPad and Mac
 - Redo a single page of a pack
 
