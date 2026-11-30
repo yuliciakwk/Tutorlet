@@ -356,6 +356,21 @@ enum WorksheetGeneratorV2 {
                 part = shorter
                 pagesUsed = laidOut(part)
             }
+            // Spilled just over onto an extra page (a lone question and lots of empty space):
+            // drop one or two activities from an earlier section so it fits its pages again.
+            if pagesUsed.count > budget, let last = pagesUsed.last, last.usedHeight < metrics.contentHeight * 0.4 {
+                var shorter = part
+                for _ in 1...2 {
+                    guard let next = shorter.droppingDesignedBlock() else { break }
+                    shorter = next
+                    let attempt = laidOut(shorter)
+                    if attempt.count <= budget {
+                        part = shorter
+                        pagesUsed = attempt
+                        break
+                    }
+                }
+            }
             #if DEBUG
             if part != original { print("v2 part \(index + 1): too much for \(minutes) min, trimmed to \(pagesUsed.count) pages") }
             #endif
@@ -365,6 +380,10 @@ enum WorksheetGeneratorV2 {
             if pagesUsed.count < budget {
                 gaps[index] = empty + Double(budget - pagesUsed.count) * metrics.contentHeight
             } else if pagesUsed.count == budget && empty > metrics.contentHeight * 0.3 {
+                gaps[index] = empty
+            } else if pagesUsed.count > budget && empty > metrics.contentHeight * 0.4 {
+                // Still spilling onto a mostly empty page: fill it with a real section, not a
+                // "Working space" box.
                 gaps[index] = empty
             }
         }
