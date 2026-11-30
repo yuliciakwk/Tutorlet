@@ -494,13 +494,27 @@ nonisolated enum BlockRenderer {
     // stars to colour, and a cheer at the bottom.
     static func posterCoverHTML(_ cover: CoverInfo, metrics: BlockMetrics) -> String {
         let style = metrics.style
-        var words = cover.title.uppercased().split(separator: " ").map(String.init)
-        let last = words.count > 1 ? words.removeLast() : ""
-        let longest = ([words.joined(separator: " "), last].map(\.count).max() ?? 0)
-        var size = longest > 16 ? 34 : longest > 11 ? 42 : 50
-        if !last.isEmpty && words.joined(separator: " ").count + last.count > 18 { size -= 6 }   // two long lines
+        // The title on two balanced lines (the split that keeps the longer line shortest), the
+        // second in the accent colour, as big as the longer line allows.
+        let words = cover.title.uppercased().split(separator: " ").map(String.init)
+        var first = words.joined(separator: " "), last = ""
+        if words.count > 1 {
+            var shortest = Int.max
+            for cut in 1..<words.count {
+                let top = words[..<cut].joined(separator: " "), bottom = words[cut...].joined(separator: " ")
+                if max(top.count, bottom.count) < shortest {
+                    shortest = max(top.count, bottom.count)
+                    (first, last) = (top, bottom)
+                }
+            }
+        }
+        // Poppins ExtraBold capitals are about 0.68em wide; the words get about 360px beside the
+        // character, or the whole width without one.
+        let room = style.mascot == nil ? 520.0 : 360.0
+        let longest = Double(max(first.count, last.count, 1))
+        var size = max(26, min(56, Int(room / (0.68 * longest))))
         if style.deco < 2 { size = min(size, 36) }          // toned down: a smaller title
-        let title = "<div class=\"cv-title\" style=\"font-size:\(size)px\">\(escape(words.joined(separator: " ")))"
+        let title = "<div class=\"cv-title\" style=\"font-size:\(size)px\">\(escape(first))"
             + (last.isEmpty ? "" : "<span>\(escape(last))</span>") + "</div>"
         // Playfulness decides the words: the motto and cheer from 2, the themed name box and plan
         // heading only at 3. The "new today" pill always shows; it's information, not decoration.

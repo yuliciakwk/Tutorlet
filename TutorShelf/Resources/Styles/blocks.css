@@ -380,8 +380,8 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 .poster { flex: 1; display: flex; flex-direction: column; }
 .cv-hero {
   position: relative; flex: none; height: 300px; overflow: hidden;
-  background: var(--band); color: var(--on, #FFFFFF); padding: 50px 40px 0;
-  display: flex; gap: 20px;
+  background: var(--band); color: var(--on, #FFFFFF); padding: 24px 40px;
+  display: flex; align-items: center; gap: 20px;
 }
 .cv-words { position: relative; z-index: 1; flex: 1; min-width: 0; }
 .cv-title { font-family: var(--head-font); font-weight: 800; line-height: .98; letter-spacing: -.01em; }
@@ -395,7 +395,7 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 /* The last title word stands out from the band even when the accent is the band colour */
 .cv-hero .cv-title span { color: color-mix(in srgb, var(--accent) 45%, #FFFFFF); }
 .cv-char {
-  position: relative; z-index: 1; flex: none; width: 150px; height: 150px; margin-top: 6px; border-radius: 50%;
+  position: relative; z-index: 1; flex: none; width: 150px; height: 150px; border-radius: 50%;
   border: 10px solid rgba(255, 255, 255, .14); display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
 }
 .cv-char svg { width: 104px; height: auto; margin-bottom: -6px; }
@@ -473,7 +473,7 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 .cert2 .sign { display: flex; align-items: flex-end; gap: 12px; margin-top: 26px; font-size: 12px; font-weight: 700; }
 .cert2 .sign i { width: 130px; margin-right: 24px; border-bottom: 1.5px solid var(--ink); font-style: normal; font-weight: 500; }
 .skin-plain .cert2, .skin-plain .cert2::after { border-color: var(--ink); background: #FFFFFF; }
-.poster.compact .cv-hero { height: 240px; padding-top: 38px; }
+.poster.compact .cv-hero { height: 240px; padding-top: 18px; padding-bottom: 18px; }
 .poster.compact .cv-char { width: 136px; height: 136px; }
 .poster.compact .cv-body { gap: 8px; padding-top: 16px; }
 .poster.compact .stages { gap: 6px; }
