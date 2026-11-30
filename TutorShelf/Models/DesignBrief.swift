@@ -14,6 +14,11 @@ nonisolated struct DesignBrief: Codable, Equatable {
     var colors: String?         // "calm", "balanced" or "bright"; nil means decide from playfulness
     var icons: String?          // "stars", "hearts", "faces" or "circles" for ratings; nil means stars
     var colorTone: String?      // "pastel", "classic" or "bright"; nil means automatic (see defaultTone)
+    // Themes. `theme` is what the student is "into right now", typed by the tutor: while it's set,
+    // every pack uses it. Otherwise packs rotate through the student's interests, one per pack.
+    var skippedThemes: [String]?  // interests the tutor left out of the rotation (lowercased)
+    var noTheme: Bool?            // "No theme": packs have no theme at all
+    var themeHistory: [String]?   // themes of recent packs, newest first, so the rotation moves on
 
     static let skins = ["plain", "classic", "cozy", "game"]
     static let rewards = ["none", "certificate", "bingo", "boss"]
@@ -72,6 +77,56 @@ nonisolated struct DesignBrief: Codable, Equatable {
         case 3: return "balanced"
         default: return "bright"
         }
+    }
+
+    // MARK: Themes
+
+    // What they're into right now, when the tutor typed it. It pauses the rotation.
+    var intoRightNow: String? {
+        guard let theme = theme?.trimmingCharacters(in: .whitespaces), !theme.isEmpty else { return nil }
+        return theme
+    }
+
+    // The student's interests, one per comma, as the rotation's chips.
+    static func interestList(_ interests: String) -> [String] {
+        var list: [String] = []
+        for item in interests.split(separator: ",").map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+            where !item.isEmpty && item.count <= 30 && !list.contains(where: { $0.lowercased() == item.lowercased() }) {
+            list.append(item)
+        }
+        return list
+    }
+
+    // The interests the packs take turns with (all of them, minus any the tutor left out).
+    func rotation(interests: String) -> [String] {
+        let skipped = Set((skippedThemes ?? []).map { $0.lowercased() })
+        return Self.interestList(interests).filter { !skipped.contains($0.lowercased()) }
+    }
+
+    // This pack's one theme: what they're into right now; else the next interest in turn (the one
+    // used longest ago, or never); else none. Playfulness 1–2 never has a theme.
+    func packTheme(interests: String) -> String? {
+        guard playfulness >= 3 else { return nil }
+        if let intoRightNow { return intoRightNow }
+        if noTheme == true { return nil }
+        let history = (themeHistory ?? []).map { $0.lowercased() }
+        var next: String?
+        var longestAgo = -1
+        for option in rotation(interests: interests) {
+            let age = history.firstIndex(of: option.lowercased()) ?? Int.max
+            if age > longestAgo {
+                next = option
+                longestAgo = age
+            }
+        }
+        return next
+    }
+
+    // After a pack is made: remember its theme so the next pack moves on to another interest.
+    mutating func remember(theme: String) {
+        var history = (themeHistory ?? []).filter { $0.lowercased() != theme.lowercased() }
+        history.insert(theme, at: 0)
+        themeHistory = Array(history.prefix(10))
     }
 
     // The AI's reply can drift outside the allowed values. This pulls every field back in.

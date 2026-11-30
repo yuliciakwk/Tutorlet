@@ -53,12 +53,13 @@ struct EditBriefView: View {
                         Text(BriefWords.icons(icons)).tag(icons)
                     }
                 }
-                TextField("Theme (leave empty for none)", text: $themeText)
             } header: {
                 Text("Look and feel")
             } footer: {
                 Text("Plain and Classic both print in the Classic style for now. Colour tone changes Cozy and Game pages.")
             }
+
+            themeSection
 
             Section {
                 ChipPicker(options: ProfileOptions.colors, text: $favoriteColors, limit: 4)
@@ -112,18 +113,129 @@ struct EditBriefView: View {
         }
     }
 
+    // MARK: Theme
+
+    var typedTheme: String { themeText.trimmingCharacters(in: .whitespaces) }
+    var paused: Bool { !typedTheme.isEmpty }
+    var interests: [String] { DesignBrief.interestList(student.interests) }
+
+    func isRotating(_ interest: String) -> Bool {
+        brief.noTheme != true && !(brief.skippedThemes ?? []).contains(interest.lowercased())
+    }
+
+    func toggle(_ interest: String) {
+        var skipped = brief.skippedThemes ?? []
+        if brief.noTheme == true {
+            // Coming back from "No theme": start with just this one.
+            brief.noTheme = nil
+            skipped = interests.map { $0.lowercased() }.filter { $0 != interest.lowercased() }
+        } else if let index = skipped.firstIndex(of: interest.lowercased()) {
+            skipped.remove(at: index)
+        } else {
+            skipped.append(interest.lowercased())
+        }
+        brief.skippedThemes = skipped.isEmpty ? nil : skipped
+    }
+
+    // The caption under the chips: what the next pack will use.
+    var rotationNote: String {
+        if brief.playfulness <= 2 { return "Playfulness 1–2 keeps packs plain, with no theme." }
+        if brief.noTheme == true { return "Packs have no theme." }
+        var preview = brief
+        preview.theme = nil
+        guard let next = preview.packTheme(interests: student.interests) else {
+            return "Tap the interests to use as themes."
+        }
+        return "Each pack uses one, a different one from last time. Next pack: \(next)."
+    }
+
+    var themeSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Take turns with")
+                    .font(.rounded(.subheadline, .bold))
+                if interests.isEmpty {
+                    Text("Add interests to the student's profile and they'll show up here.")
+                        .font(.rounded(.footnote))
+                        .foregroundStyle(.secondary)
+                } else {
+                    FlowLayout(spacing: 8) {
+                        ForEach(interests, id: \.self) { interest in
+                            ThemeChip(title: interest, isOn: isRotating(interest)) { toggle(interest) }
+                        }
+                        ThemeChip(title: "No theme", isOn: brief.noTheme == true) {
+                            brief.noTheme = brief.noTheme == true ? nil : true
+                        }
+                    }
+                    .opacity(paused ? 0.4 : 1)
+                    .disabled(paused)
+                    Text(paused ? "Paused while \"Into right now\" is set." : rotationNote)
+                        .font(.rounded(.footnote))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 6)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Or, what are they into right now?")
+                    .font(.rounded(.subheadline, .bold))
+                TextField("e.g. Pokémon, the World Cup", text: $themeText)
+                if paused {
+                    Text("Every pack uses \"\(typedTheme)\" until you clear this. The interests above are paused.")
+                        .font(.rounded(.footnote, .semibold))
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.studentColors["peach"] ?? Theme.background,
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+            .padding(.vertical, 6)
+        } header: {
+            Text("Theme")
+        } footer: {
+            Text("One theme per pack. Typing what they're into right now overrides the interests until you clear it.")
+        }
+    }
+
     func save() {
         student.favoriteColors = favoriteColors
-        // Only colours changed: keep the style as it was (it can still update itself).
-        let theme = themeText.trimmingCharacters(in: .whitespaces)
-        var check = brief
-        check.theme = theme.isEmpty ? nil : theme
-        if let original, let a = try? JSONEncoder().encode(original), let b = try? JSONEncoder().encode(check),
-           a == b { return }
-        brief.theme = theme.isEmpty ? nil : theme
+        brief.theme = typedTheme.isEmpty ? nil : typedTheme
+        if let original, original == brief { return }      // nothing changed (or only colours)
+        // Only the theme changed: save it, and the rest of the style can still update itself.
+        var look = brief
+        look.theme = original?.theme
+        look.skippedThemes = original?.skippedThemes
+        look.noTheme = original?.noTheme
+        if let original, original == look {
+            student.designBrief = brief.cleaned()
+            return
+        }
         brief.editedByTutor = true
         let cleaned = brief.cleaned()
         student.designBrief = cleaned
         student.worksheetStyle = DesignBriefMaker.style(for: cleaned)
+    }
+}
+
+// One interest in the theme rotation: dark when it's in, light when it's left out.
+private struct ThemeChip: View {
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if isOn { Image(systemName: "checkmark").font(.caption.bold()) }
+                Text(title)
+            }
+            .font(.rounded(.subheadline, .medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .foregroundStyle(isOn ? Color.white : Theme.ink)
+            .background(isOn ? Theme.ink : Theme.background, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

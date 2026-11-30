@@ -43,7 +43,7 @@ Apply every rule whose trait appears in the profile (from chips or free text).
 
 **Conflicts: wellbeing wins, then adapt the game layer.** "Gets anxious with tests" overrides timers and scoring even if the student is also competitive: keep the challenge as personal bests ("Can you beat last week?") and unlocks, without clocks or marks.
 
-**Interests set the theme:** titles, characters in questions, part names, examples and the mascot all come from one interest (for example ninjas: "Number Ninjas", "Fair Share Dojo", a BOSS ninja).
+**Interests set the theme:** titles, characters in questions, part names, examples and the mascot all come from one interest (for example ninjas: "Number Ninjas", "Fair Share Dojo", a BOSS ninja). When the design brief gives a theme, use exactly that one for everything (title, story, characters, mascot) and leave the student's other interests out of this pack: the app rotates them across packs.
 
 **Secondary plans** (Grades 8–12): the parts move quickly from a short warm-up to independent practice, application and an exam-style finish. At most one short guided part, and none for Stretch or advanced students. Name parts for what the student does ("Calculate", "Analyse the data", "Exam challenge"), not "Guided practice".
 

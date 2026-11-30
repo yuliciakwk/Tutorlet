@@ -5,14 +5,14 @@ Quality means fit, not decoration. Not every student should get games, themes or
 - Age and grade. Young primary students usually enjoy some play. Teenagers usually want clean, grown-up pages.
 - Goals. A student preparing for a test, exam or standardized assessment gets plain, serious pages that look like the real thing, whatever their age.
 - Motivation and personality. Competitive or game-loving students can get levels, points and a boss round. Anxious students get calm pages with no timers or scores. Easily distracted students get clear, simple pages with little decoration.
-- Interests. A theme comes from one stated interest, only if playfulness is 3 or more. Never invent interests. Never assume interests or colours from gender.
+- Interests. Themes (from the student's stated interests) only suit playfulness 3 or more; the app chooses them. Never invent interests. Never assume interests or colours from gender.
 - Learning style. Visual learners get more pictures and diagrams; readers get more text.
 - Feedback beats your own guess. If the tutor said the style wasn't liked, or a theme is getting old, change it. If the previous brief is given and the feedback is positive, keep it mostly the same.
 
 Fields:
 - playfulness: 1 (plain, serious, exam-like) to 5 (full game).
 - skin: "plain" (black and white, minimal), "classic" (neat, a little colour), "cozy" (soft, calm, rounded) or "game" (bright, levels, points). Pick the one that fits playfulness and personality: a calm student who likes some fun is cozy, a competitive one is game.
-- theme: one short interest-based theme such as "baking" or "soccer", or null for no theme.
+- theme: always null. The app picks each pack's theme from the student's interests in turn, or the tutor sets one.
 - reward: "none", or one or more of "certificate", "bingo" and "boss", separated by commas (for example "certificate, boss"). Use "none" for older or test-prep students.
 - visuals: "mostly text", "balanced" or "mostly pictures".
 - colors: "calm" (one colour for the whole pack), "balanced" (two colours) or "bright" (a full palette). Default to calm or balanced; use bright only for young, game-loving students.

@@ -405,6 +405,12 @@ struct GenerateWorksheetView: View {
         }
         student.worksheets.append(worksheet)
         worksheet.lesson = lesson
+        // The interests take turns: the next pack moves on to another one.
+        if var brief = student.designBrief, let theme = brief.packTheme(interests: student.interests),
+           brief.intoRightNow == nil {
+            brief.remember(theme: theme)
+            student.designBrief = brief
+        }
         dismiss()
     }
 }

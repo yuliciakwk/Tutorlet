@@ -12,6 +12,12 @@ enum DesignBriefMaker {
                                                model: ClaudeClient.fastModel, effort: "low", label: "brief")
         var brief = try WorksheetGenerator.decode(DesignBrief.self, from: reply, step: "design brief").cleaned()
         brief.editedByTutor = false
+        // Themes are the tutor's (Worksheet style → Theme): keep theirs, never the AI's guess.
+        let old = student.designBrief
+        brief.theme = old?.theme
+        brief.skippedThemes = old?.skippedThemes
+        brief.noTheme = old?.noTheme
+        brief.themeHistory = old?.themeHistory
         return brief
     }
 

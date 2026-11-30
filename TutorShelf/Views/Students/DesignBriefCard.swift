@@ -31,7 +31,7 @@ struct DesignBriefCard: View {
                         ColorDots(student: student)
                     }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(BriefWords.headline(brief))
+                        Text(BriefWords.headline(brief, interests: student.interests))
                             .font(.rounded(.title3, .heavy))
                         Text(PackGist.line(for: student))
                             .font(.rounded(.subheadline, .semibold))
@@ -160,9 +160,11 @@ enum BriefWords {
         text.prefix(1).uppercased() + text.dropFirst()
     }
 
-    static func headline(_ brief: DesignBrief) -> String {
-        guard let theme = brief.theme else { return playfulness(brief.playfulness) }
-        return "\(playfulness(brief.playfulness)) · \(firstCapital(theme)) theme"
+    // "Playful · Pokémon theme", or "Playful · Sports next" while the interests take turns.
+    static func headline(_ brief: DesignBrief, interests: String) -> String {
+        guard let theme = brief.packTheme(interests: interests) else { return playfulness(brief.playfulness) }
+        let rotating = brief.intoRightNow == nil && brief.rotation(interests: interests).count > 1
+        return "\(playfulness(brief.playfulness)) · \(firstCapital(theme)) \(rotating ? "next" : "theme")"
     }
 
     static func details(_ brief: DesignBrief) -> String {
@@ -209,7 +211,7 @@ enum PackGist {
     static func character(for student: Student) -> String? {
         let brief = student.designBrief
         let likes = [student.interests, brief?.theme ?? "", student.notes].joined(separator: ". ")
-        return Mascots.preview(theme: brief?.theme, interests: student.interests, likes: likes,
+        return Mascots.preview(theme: brief?.packTheme(interests: student.interests), interests: student.interests, likes: likes,
                                skin: skin(for: student), level: student.level, playfulness: brief?.playfulness)
     }
 

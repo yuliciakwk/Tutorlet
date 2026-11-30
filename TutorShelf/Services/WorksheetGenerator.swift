@@ -381,7 +381,7 @@ enum WorksheetGenerator {
         \(student.feedbackSummary)
 
         DESIGN BRIEF (how this student's pages should look and feel)
-        \(briefText(student.designBrief))
+        \(briefText(student.designBrief, interests: student.interests))
         """
         return scrub(text, name: student.name)
     }
@@ -401,10 +401,20 @@ enum WorksheetGenerator {
     }
 
     // The brief as plain lines for the prompt.
-    static func briefText(_ brief: DesignBrief?) -> String {
-        guard let brief else { return "None yet: decide from the profile." }
+    static func briefText(_ brief: DesignBrief?, interests: String = "") -> String {
+        guard let brief else { return "None yet: decide from the profile, with ONE interest as the theme." }
+        // One theme per pack, chosen by the app: what they're into right now, or the next interest in turn.
+        let theme: String
+        if let pick = brief.packTheme(interests: interests) {
+            theme = pick + (pick == brief.intoRightNow
+                ? " (what the student is into right now). Use this one theme only."
+                : " (the app takes the student's interests in turn, one per pack). Use only this one; leave their other interests out of this pack.")
+        } else {
+            theme = "none"
+        }
         return """
-        Playfulness: \(brief.playfulness)/5    Theme: \(brief.theme ?? "none")    Reward ending: \(brief.reward)
+        Theme: \(theme)
+        Playfulness: \(brief.playfulness)/5    Reward ending: \(brief.reward)
         Visuals: \(brief.visuals)    Colours: \(brief.colorLevel)    Tone: \(brief.tone)
         Rating icons: \(brief.iconWording). Write the self-check wording to match, even if the style guide shows other icons (the app draws the icons).
         Why: \(brief.rationale)
