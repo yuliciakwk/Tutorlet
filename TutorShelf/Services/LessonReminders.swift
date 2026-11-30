@@ -3,7 +3,7 @@ import SwiftData
 import UserNotifications
 
 // Reminders on the tutor's device, with Apple's UserNotifications:
-// - 15 minutes before each lesson
+// - 15 minutes before each lesson (in person, with a worksheet not marked printed: "Is it printed?")
 // - a lesson with no worksheet yet (made or attached): the evening before at 6 PM, and 2 hours before
 // - "the pack is ready" when a pack finishes while Tutorlet is in the background
 // Lesson reminders are rebuilt from scratch whenever lessons or their worksheets change
@@ -36,6 +36,7 @@ enum LessonReminders {
         let topic: String
         let date: Date
         let hasSheet: Bool
+        var needsPrinting = false   // in person, has a worksheet, none marked printed
     }
 
     static func refresh(_ lessons: [Upcoming]) async {
@@ -49,8 +50,9 @@ enum LessonReminders {
             let topic = lesson.topic.isEmpty ? "The lesson" : lesson.topic
             schedule("soon-\(index)", at: lesson.date.addingTimeInterval(-15 * 60),
                      title: "\(lesson.student)'s lesson at \(time)",
-                     body: lesson.hasSheet ? "\(topic) starts in 15 minutes."
-                                           : "\(topic) starts in 15 minutes. There's no worksheet yet.")
+                     body: !lesson.hasSheet ? "\(topic) starts in 15 minutes. There's no worksheet yet."
+                         : lesson.needsPrinting ? "\(topic) starts in 15 minutes. Is the worksheet printed?"
+                         : "\(topic) starts in 15 minutes.")
             guard !lesson.hasSheet else { continue }
             let calendar = Calendar.current
             if let dayBefore = calendar.date(byAdding: .day, value: -1, to: lesson.date),
@@ -105,8 +107,10 @@ struct ReminderSync: View {
     var upcoming: [LessonReminders.Upcoming] {
         planned.filter(\.isUpcoming).map { lesson in
             let name = lesson.student?.name.split(separator: " ").first.map(String.init) ?? "Your student"
-            return LessonReminders.Upcoming(student: name, topic: lesson.topic, date: lesson.date,
-                                            hasSheet: !lesson.worksheets.isEmpty)
+            let hasSheet = !lesson.worksheets.isEmpty
+            let inPerson = lesson.student?.format != "Online"
+            return LessonReminders.Upcoming(student: name, topic: lesson.topic, date: lesson.date, hasSheet: hasSheet,
+                                            needsPrinting: inPerson && hasSheet && lesson.worksheets.allSatisfy { $0.printedOn == nil })
         }
     }
 

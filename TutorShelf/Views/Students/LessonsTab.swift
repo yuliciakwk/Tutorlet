@@ -79,13 +79,26 @@ struct LessonsTab: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
 
-                    if worksheet.tutorFileData != nil {
-                        Button {
-                            previewURL = worksheet.temporaryURL(tutorCopy: true)
-                        } label: {
-                            Label("Answer key", systemImage: "key").frame(maxWidth: .infinity)
+                    HStack(spacing: 10) {
+                        if worksheet.tutorFileData != nil {
+                            Button {
+                                previewURL = worksheet.temporaryURL(tutorCopy: true)
+                            } label: {
+                                Label("Answer key", systemImage: "key").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
                         }
-                        .buttonStyle(SecondaryButtonStyle())
+                        // In-person lessons need paper: the reminders ask until it's marked printed.
+                        if student.format != "Online" {
+                            Button {
+                                worksheet.printedOn = worksheet.printedOn == nil ? Date() : nil
+                            } label: {
+                                Label(worksheet.printedOn == nil ? "Mark printed" : "Printed",
+                                      systemImage: worksheet.printedOn == nil ? "printer" : "checkmark.circle.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                        }
                     }
 
                     NavigationLink {

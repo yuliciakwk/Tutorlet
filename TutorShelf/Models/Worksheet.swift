@@ -9,6 +9,7 @@ class Worksheet {
     var student: Student?
     var lesson: Lesson?
     var content: Data?
+    var printedOn: Date? = nil          // the tutor tapped "Mark printed" (in-person lessons)
     // Engine v2: fileData is the student copy; this is the same pages plus the answer key.
     @Attribute(.externalStorage) var tutorFileData: Data?
 
