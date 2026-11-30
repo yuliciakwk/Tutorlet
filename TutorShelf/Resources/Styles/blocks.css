@@ -387,11 +387,13 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 .cv-title { font-family: var(--head-font); font-weight: 800; line-height: .98; letter-spacing: -.01em; }
 .cv-title span { display: block; color: var(--accent); }
 .cv-hero .l1 { margin-top: 16px; font-size: 12.5px; line-height: 17px; font-weight: 600; }
-.cv-hero .l2 { margin-top: 2px; font-size: 11px; line-height: 15px; font-weight: 500; opacity: .82; }
+.cv-hero .l2 { margin-top: 2px; font-size: 11px; line-height: 15px; font-weight: 600; opacity: .95; }
 .cv-hero .new {
   display: inline-block; margin-top: 16px; padding: 6px 16px; border-radius: 999px;
-  background: var(--accent); color: var(--ink); font-size: 9px; font-weight: 700;
+  background: #FFFFFF; color: color-mix(in srgb, var(--band) 75%, #000000); font-size: 10.5px; font-weight: 700;
 }
+/* The last title word stands out from the band even when the accent is the band colour */
+.cv-hero .cv-title span { color: color-mix(in srgb, var(--accent) 45%, #FFFFFF); }
 .cv-char {
   position: relative; z-index: 1; flex: none; width: 150px; height: 150px; margin-top: 6px; border-radius: 50%;
   border: 10px solid rgba(255, 255, 255, .14); display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
@@ -435,6 +437,10 @@ body.reading { letter-spacing: .02em; word-spacing: .12em; }
 .skin-cozy .cv-hero .dot { background: color-mix(in srgb, var(--band) 10%, #FFFFFF); }
 .skin-cozy .spark { color: var(--accent); }
 .skin-cozy .cv-char { border-color: #FFFFFF; background: #FFFFFF; }
+.skin-cozy .cv-hero .cv-title span { color: var(--accent); }
+.skin-cozy .cv-hero .new { background: var(--band); color: var(--on, #FFFFFF); }
+.tone-pastel .cv-hero .cv-title span { color: color-mix(in srgb, var(--accent) 60%, #000000); }
+.tone-pastel .cv-hero .new { color: var(--on, #2B2638); }
 
 /* Certificate */
 .cert2 {

@@ -509,7 +509,7 @@ nonisolated enum BlockRenderer {
         let nameLabel = style.deco >= 3 ? cover.nameLabel : nil
         let planHeading = style.deco >= 3 ? cover.planHeading : nil
         let line2 = [cover.gradeLine, tagline].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
-        let sparks = [("left:40px;top:58px", 13), ("left:330px;top:34px", 11), ("right:44px;top:30px", 12), ("left:250px;bottom:30px", 10)]
+        let sparks = [("left:16px;top:22px", 13), ("left:330px;top:34px", 11), ("right:44px;top:30px", 12), ("left:250px;bottom:30px", 10)]
             .map { "<span class=\"spark\" style=\"\($0.0);font-size:\($0.1)px\">✦</span>" }.joined()
         let hero = "<div class=\"cv-hero\">"
             + "<i class=\"dot\" style=\"width:150px;height:150px;left:-50px;top:-60px\"></i>"
