@@ -71,10 +71,18 @@ nonisolated enum Mascots {
             chosen = renamed[chosen] ?? chosen
             if chosen == "none" { return nil }
             if library[chosen] != nil, !(older && littleKid.contains(chosen) && !asked(for: chosen, in: likes)) {
+                // The character always fits this pack's own theme: a "ninjas" pack whose plan
+                // picked a basketball gets the ninja. A theme that names both ("space ninjas")
+                // keeps the plan's pick.
+                if let theme = plan.theme, let fits = match(theme), fits != chosen, !mentions(chosen, in: theme),
+                   !(older && littleKid.contains(fits) && !asked(for: fits, in: likes)) {
+                    return fits
+                }
                 return chosen
             }
         }
-        return themed([brief?.theme, plan.theme, interests].compactMap { $0 }, likes: likes, older: older)
+        // No usable pick: this pack's theme first, then the style's theme, then the interests.
+        return themed([plan.theme, brief?.theme, interests].compactMap { $0 }, likes: likes, older: older)
     }
 
     // The character from the themes and interests, in that order (no plan yet). Used by name(plan:)
@@ -127,6 +135,11 @@ nonisolated enum Mascots {
         var list = [main]
         for name in named + allowed where !list.contains(name) && library[name] != nil { list.append(name) }
         return list
+    }
+
+    // Whether the text uses one of this character's words.
+    static func mentions(_ name: String, in text: String) -> Bool {
+        aliases.first { $0.name == name }?.words.contains { Self.contains($0, in: text) } ?? false
     }
 
     static func contains(_ word: String, in text: String) -> Bool {
