@@ -27,7 +27,9 @@ struct TodayLessonRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Mark lesson done")
             VStack(alignment: .leading, spacing: 2) {
-                Text("Today · \(lesson.date.formatted(date: .omitted, time: .shortened))")
+                Text(Calendar.current.isDateInToday(lesson.date)
+                     ? "Today · \(lesson.date.formatted(date: .omitted, time: .shortened))"
+                     : lesson.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + " · not ticked yet")
                     .font(.rounded(.caption, .bold))
                     .foregroundStyle(Theme.secondaryText)
                     .textCase(.uppercase)

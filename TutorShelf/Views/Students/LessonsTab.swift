@@ -12,9 +12,11 @@ struct LessonsTab: View {
     @State private var previewURL: URL?
     @State private var generatingFor: Lesson?
 
+    // From today on. Planned lessons from before today wait under "past lessons to confirm".
     var plannedLessons: [Lesson] {
-        student.lessons
-            .filter(\.isUpcoming)
+        let today = Calendar.current.startOfDay(for: Date())
+        return student.lessons
+            .filter { $0.isUpcoming && $0.date >= today }
             .sorted { $0.date < $1.date }
     }
 

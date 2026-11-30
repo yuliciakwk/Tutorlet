@@ -176,10 +176,12 @@ struct StudentCard: View {
             .first
     }
 
-    // Today's lessons still to tick (a ticked one slides away).
+    // Lessons to tick: today's, plus any from before today that nobody ticked, moved or
+    // cancelled (a ticked one slides away).
     static func todayLessons(for student: Student) -> [Lesson] {
-        student.lessons
-            .filter { $0.isUpcoming && Calendar.current.isDateInToday($0.date) }
+        let tomorrow = Calendar.current.startOfDay(for: Date()).addingTimeInterval(86_400)
+        return student.lessons
+            .filter { $0.isUpcoming && $0.date < tomorrow }
             .sorted { $0.date < $1.date }
     }
 
