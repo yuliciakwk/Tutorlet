@@ -33,7 +33,6 @@ enum LessonReminders {
 
     struct Upcoming: Equatable {
         let student: String     // first name
-        let topic: String
         let date: Date
         let hasSheet: Bool
         var needsPrinting = false   // in person, has a worksheet, none marked printed
@@ -47,23 +46,22 @@ enum LessonReminders {
         let next = lessons.filter { $0.date > now }.sorted { $0.date < $1.date }.prefix(20)
         for (index, lesson) in next.enumerated() {
             let time = lesson.date.formatted(date: .omitted, time: .shortened)
-            let topic = lesson.topic.isEmpty ? "The lesson" : lesson.topic
             schedule("soon-\(index)", at: lesson.date.addingTimeInterval(-15 * 60),
                      title: "\(lesson.student)'s lesson at \(time)",
-                     body: !lesson.hasSheet ? "\(topic) starts in 15 minutes. There's no worksheet yet."
-                         : lesson.needsPrinting ? "\(topic) starts in 15 minutes. Is the worksheet printed?"
-                         : "\(topic) starts in 15 minutes.")
+                     body: !lesson.hasSheet ? "Starts in 15 minutes. There's no worksheet yet."
+                         : lesson.needsPrinting ? "Starts in 15 minutes. Is the worksheet printed?"
+                         : "Starts in 15 minutes.")
             guard !lesson.hasSheet else { continue }
             let calendar = Calendar.current
             if let dayBefore = calendar.date(byAdding: .day, value: -1, to: lesson.date),
                let evening = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: dayBefore) {
                 schedule("sheet-evening-\(index)", at: evening,
                          title: "No worksheet yet for \(lesson.student)",
-                         body: "Tomorrow at \(time): \(topic). Open Tutorlet to make one or attach your own.")
+                         body: "Tomorrow at \(time). Open Tutorlet to make one or attach your own.")
             }
             schedule("sheet-\(index)", at: lesson.date.addingTimeInterval(-2 * 60 * 60),
                      title: "\(lesson.student)'s lesson is in 2 hours",
-                     body: "\(topic) still has no worksheet. Open Tutorlet to make one or attach your own.")
+                     body: "There's still no worksheet. Open Tutorlet to make one or attach your own.")
         }
     }
 
@@ -109,7 +107,7 @@ struct ReminderSync: View {
             let name = lesson.student?.name.split(separator: " ").first.map(String.init) ?? "Your student"
             let hasSheet = !lesson.worksheets.isEmpty
             let inPerson = lesson.student?.format != "Online"
-            return LessonReminders.Upcoming(student: name, topic: lesson.topic, date: lesson.date, hasSheet: hasSheet,
+            return LessonReminders.Upcoming(student: name, date: lesson.date, hasSheet: hasSheet,
                                             needsPrinting: inPerson && hasSheet && lesson.worksheets.allSatisfy { $0.printedOn == nil })
         }
     }
