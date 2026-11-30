@@ -236,7 +236,7 @@ enum PackGist {
     static func symbol(for name: String) -> String {
         let symbols = ["hero": "bolt.fill", "robot": "cpu", "dino": "lizard.fill", "dragon": "flame.fill",
                        "knight": "shield.fill", "ninja": "figure.martial.arts", "astronaut": "moon.stars.fill",
-                       "racer": "car.fill", "soccer": "soccerball", "music": "music.note", "artist": "paintbrush.fill",
+                       "racer": "car.fill", "soccer": "soccerball", "basketball": "basketball.fill", "hockey": "hockey.puck.fill", "baseball": "baseball.fill", "tennis": "tennisball.fill", "music": "music.note", "artist": "paintbrush.fill",
                        "chef": "fork.knife", "gamer": "gamecontroller.fill", "frog": "leaf.fill"]
         return symbols[name] ?? "pawprint.fill"
     }
